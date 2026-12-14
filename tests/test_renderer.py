@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from PIL import Image
 from astropy import units as u
 from astropy.coordinates import SkyCoord
 from matplotlib.figure import Figure
@@ -40,6 +41,7 @@ from findingchart_guiplotter.renderer import (
     marker_unit_vectors,
     world_to_scalar_pixel,
     draw_chart,
+    export_chart,
 )
 from findingchart_guiplotter.empirical_psf import EmpiricalPSFError, inject_psf, moffat_kernel
 
@@ -70,6 +72,30 @@ def test_observed_and_archive_charts_share_typography_and_layout():
         (text.get_text(), text.get_fontsize(), text.get_fontfamily()) for text in observed_ax.texts
     ]
     assert np.array_equal(archive_pixels[55:], observed_pixels[55:])
+
+
+def test_chart_export_keeps_seven_inch_figure_and_minimum_300_dpi(monkeypatch, tmp_path):
+    target = Target("SN", 210.0, 54.0)
+    image = ImageData(
+        np.ones((51, 51)), centered_tan_wcs(target, 51, 51, 0.25),
+        "Pan-STARRS", "r", "Single band",
+    )
+    original_savefig = Figure.savefig
+    captured = {}
+
+    def savefig(self, *args, **kwargs):
+        captured["figsize"] = tuple(self.get_size_inches())
+        return original_savefig(self, *args, **kwargs)
+
+    monkeypatch.setattr(Figure, "savefig", savefig)
+    path = tmp_path / "chart.png"
+    export_chart(path, image, target, ChartSettings(), dpi=72)
+
+    with Image.open(path) as output:
+        assert output.info["dpi"][0] >= 299.9
+        assert output.info["dpi"][1] >= 299.9
+        assert output.size == (2100, 2100)
+    assert captured["figsize"] == pytest.approx((7.0, 7.0))
 
 
 def test_centered_wcs_maps_target_to_displayed_pixel_center():

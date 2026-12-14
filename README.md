@@ -18,7 +18,7 @@ The chart design is inspired by Sean Brennan's [`Astro-Sean/finder_chart`](https
 - **Fake source:** automatic FWHM estimation plus Moffat and empirical PSF models with adjustable brightness.
 - **Catalogs:** Gaia DR3 and Pan-STARRS DR2 overlays with magnitude/distance cuts and selectable markers.
 - **Blind offsets:** delta RA/Dec, PA east of north, magnitude, and available Gaia parallax and proper motion.
-- **Export:** PNG, JPEG, and PDF; the macOS app also provides high-DPI presets.
+- **Export:** PNG, JPEG, and PDF use the same 7 × 7 inch chart layout and font sizes. Saved raster charts are at least 300 DPI; standard exports use 400 DPI, and the macOS app also provides high-DPI presets.
 
 ## Quick start
 

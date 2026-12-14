@@ -56,6 +56,8 @@ from .mpl_compat import ensure_astropy_wcsaxes_compat
 from .models import ChartSettings, ImageData, ImageRequest, Target
 from .observatories import OBSERVATORIES, parallactic_angle_deg
 from .renderer import (
+    CHART_FIGSIZE_INCHES,
+    apply_chart_layout,
     draw_chart,
     export_chart,
     measured_image_fwhm_arcsec,
@@ -96,7 +98,7 @@ class Worker(QObject):
 
 class ChartCanvas(FigureCanvas):
     def __init__(self) -> None:
-        self.figure = Figure(figsize=(10, 10), tight_layout=False)
+        self.figure = Figure(figsize=CHART_FIGSIZE_INCHES, tight_layout=False)
         super().__init__(self.figure)
         self.image: ImageData | None = None
         self.target: Target | None = None
@@ -120,7 +122,7 @@ class ChartCanvas(FigureCanvas):
             try:
                 ax = self.figure.add_subplot(111, projection=self.image.wcs)
                 draw_chart(ax, self.image, self.target, self.settings)
-                self.figure.subplots_adjust(left=0.08, right=0.985, bottom=0.08, top=0.94)
+                apply_chart_layout(self.figure)
             except Exception as exc:
                 print(traceback.format_exc(), file=sys.stderr)
                 ax = self.figure.add_subplot(111)

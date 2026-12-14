@@ -44,6 +44,13 @@ ensure_astropy_wcsaxes_compat()
 warnings.filterwarnings("ignore", message="Tight layout not applied.*", category=UserWarning)
 
 SCIENCE_FONT_FAMILY = "sans-serif"
+CHART_FIGSIZE_INCHES = (7.0, 7.0)
+CHART_MIN_DPI = 300
+CHART_EXPORT_DPI = 400
+CHART_LAYOUT = {"left": 0.08, "right": 0.985, "bottom": 0.08, "top": 0.94}
+CHART_AXIS_TICK_FONTSIZE_PT = 9
+CHART_AXIS_LABEL_FONTSIZE_PT = 12
+CHART_TITLE_FONTSIZE_PT = 12
 # SCIENCE_FONT_FAMILY = "DejaVu Sans"
 # SCIENCE_FONT_FAMILY = "cursive"
 TEXT_COLOR = 'xkcd:dark'
@@ -103,6 +110,10 @@ def apply_project_style() -> None:
     )
 
 apply_project_style()
+
+
+def apply_chart_layout(figure: Figure) -> None:
+    figure.subplots_adjust(**CHART_LAYOUT)
 
 
 def pixel_scale_arcsec(image: ImageData) -> float:
@@ -428,10 +439,10 @@ def draw_chart(ax, image: ImageData, target: Target, settings: ChartSettings) ->
     ax.set_ylim(extent[2], extent[3])
     ax.set_aspect("equal", adjustable="box")
     ax.coords.grid(color="white", alpha=0.18, linestyle=":", linewidth=0.7)
-    ax.coords[0].set_axislabel("RA", fontsize=12)
-    ax.coords[1].set_axislabel("Dec", fontsize=12)
-    ax.coords[0].set_ticklabel(size=9)
-    ax.coords[1].set_ticklabel(size=9)
+    ax.coords[0].set_axislabel("RA", fontsize=CHART_AXIS_LABEL_FONTSIZE_PT)
+    ax.coords[1].set_axislabel("Dec", fontsize=CHART_AXIS_LABEL_FONTSIZE_PT)
+    ax.coords[0].set_ticklabel(size=CHART_AXIS_TICK_FONTSIZE_PT)
+    ax.coords[1].set_ticklabel(size=CHART_AXIS_TICK_FONTSIZE_PT)
     ax._finding_chart_pixel_offset = (0.0, 0.0)
 
     target_coord = SkyCoord(target.ra_deg * u.deg, target.dec_deg * u.deg)
@@ -454,7 +465,7 @@ def draw_chart(ax, image: ImageData, target: Target, settings: ChartSettings) ->
         draw_compass(ax, image, settings)
     draw_scale_ruler(ax, image, settings, main_scalebar_length_arcsec(image))
     draw_catalog_sources(ax, image, target, settings)
-    ax.set_title(chart_title(image, target), fontsize=12, fontfamily=SCIENCE_FONT_FAMILY, pad=12)
+    ax.set_title(chart_title(image, target), fontsize=CHART_TITLE_FONTSIZE_PT, fontfamily=SCIENCE_FONT_FAMILY, pad=12)
 
 
 def contrast_limits(data: np.ndarray, settings: ChartSettings) -> tuple[float, float]:
@@ -1111,10 +1122,11 @@ def catalog_short_label(source) -> str:
     return getattr(source, "label", "catalog source")
 
 
-def export_chart(path: Path, image: ImageData, target: Target, settings: ChartSettings, dpi: int = 400) -> None:
+def export_chart(path: Path, image: ImageData, target: Target, settings: ChartSettings, dpi: int = CHART_EXPORT_DPI) -> None:
     apply_project_style()
-    fig = Figure(figsize=(7, 7))
+    dpi = max(int(dpi), CHART_MIN_DPI)
+    fig = Figure(figsize=CHART_FIGSIZE_INCHES, dpi=dpi)
     ax = fig.add_subplot(111, projection=image.wcs)
     draw_chart(ax, image, target, settings)
-    fig.subplots_adjust(left=0.08, right=0.985, bottom=0.08, top=0.94)
-    fig.savefig(path, dpi=dpi)
+    apply_chart_layout(fig)
+    fig.savefig(path, dpi=dpi, bbox_inches=fig.bbox_inches)

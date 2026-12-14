@@ -39,7 +39,7 @@ echo '{"action":"metadata"}' | python3 bridge/findingchart_bridge.py --repo-dir 
 2. Download an archive cutout or open a local observed FITS image that contains the target position. Select **Solve observed WCS** and enter an approximate pixel scale when the image lacks usable WCS. This requires local SExtractor, Astrometry.net, and index files.
 3. Adjust contrast, color, slit, inset, overlay, and optional fake-source controls; changes trigger a debounced render from the cached image. Fake-source injection starts off.
 4. Query Gaia DR3, Pan-STARRS DR2, or both. Catalog rows are sorted by target distance; selecting one highlights the marker and displays blind-offset details.
-5. Save a 2000-DPI PDF or 400-DPI JPEG.
+5. Save a PDF with its observed image rasterized at 600 DPI, or a 400-DPI JPEG. The live PNG preview is 300 DPI; all native chart files use the same 7 × 7 inch layout as Qt and web exports.
 
 The interface can auto-fill a measured field-star FWHM and recommended visual fake-source brightness while preserving later user overrides. Available PSF models are Moffat, empirical core, empirical hybrid, and Gaussian taper.
 

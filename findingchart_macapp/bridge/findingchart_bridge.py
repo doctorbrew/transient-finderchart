@@ -197,18 +197,21 @@ def _save_chart_with_marker_payload(output_path: Path, image, target, settings, 
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
-    from findingchart_guiplotter.renderer import apply_project_style, draw_chart
+    from findingchart_guiplotter.renderer import (
+        CHART_FIGSIZE_INCHES, CHART_MIN_DPI, apply_chart_layout, apply_project_style, draw_chart,
+    )
 
     apply_project_style()
-    fig = Figure(figsize=(7, 7), dpi=dpi)
+    dpi = max(int(dpi), CHART_MIN_DPI)
+    fig = Figure(figsize=CHART_FIGSIZE_INCHES, dpi=dpi)
     FigureCanvasAgg(fig)
     ax = fig.add_subplot(111, projection=image.wcs)
     draw_chart(ax, image, target, settings)
-    fig.subplots_adjust(left=0.12, right=0.96, bottom=0.14, top=0.90)
+    apply_chart_layout(fig)
     fig.canvas.draw()
     width, height = fig.canvas.get_width_height()
     payloads = _source_payloads_with_markers(catalog_sources, target, image, ax, float(width), float(height))
-    fig.savefig(output_path, dpi=dpi)
+    fig.savefig(output_path, dpi=dpi, bbox_inches=fig.bbox_inches)
     return payloads, int(width), int(height)
 
 
@@ -401,8 +404,10 @@ def _settings(payload: dict[str, Any], target, catalog_sources: list[Any]):
     )
 
 
-def _render(payload: dict[str, Any], repo_dir: Path, output_dir: Path | None, export_format: str = "png", dpi: int = 140) -> dict[str, Any]:
-    from findingchart_guiplotter.renderer import pixel_scale_arcsec
+def _render(payload: dict[str, Any], repo_dir: Path, output_dir: Path | None, export_format: str = "png", dpi: int | None = None) -> dict[str, Any]:
+    from findingchart_guiplotter.renderer import CHART_MIN_DPI, pixel_scale_arcsec
+
+    dpi = CHART_MIN_DPI if dpi is None else max(int(dpi), CHART_MIN_DPI)
 
     cached = _load_image_cache(payload)
     target = _target_with_current_label(cached["target"], payload)
@@ -498,7 +503,7 @@ def main() -> int:
             elif action == "queryCatalog":
                 result = _query_catalog(payload, repo_dir)
             elif action == "exportPDF":
-                result = _render(payload, repo_dir, output_dir, export_format="pdf", dpi=2000)
+                result = _render(payload, repo_dir, output_dir, export_format="pdf", dpi=600)
                 result["message"] = f"Saved PDF at {result['imagePath']}"
             elif action == "exportJPG":
                 result = _render(payload, repo_dir, output_dir, export_format="jpg", dpi=400)
