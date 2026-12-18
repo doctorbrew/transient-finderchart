@@ -271,7 +271,7 @@ class MainWindow(QMainWindow):
         info_layout.addRow(self.use_coordinates_button)
         layout.addWidget(info_box)
 
-        box = QGroupBox("Image")
+        box = QGroupBox("Archive Survey Image")
         form = QFormLayout(box)
         self.survey_combo = QComboBox()
         self.survey_combo.addItems(available_surveys())
@@ -288,23 +288,34 @@ class MainWindow(QMainWindow):
         self.pixscale_spin.setDecimals(3)
         self.load_button = QPushButton("Load Archive Image")
         self.load_button.clicked.connect(self.load_image)
-        self.load_observed_button = QPushButton("Open Observed FITS...")
-        self.load_observed_button.clicked.connect(self.load_observed_image)
-        self.solve_observed_wcs_check = QCheckBox("Solve WCS with SExtractor + Astrometry.net")
-        self.align_observed_north_up_check = QCheckBox("Align observed image north up, east left")
-        self.align_observed_north_up_check.setChecked(True)
         self.survey_combo.currentTextChanged.connect(self.update_filter_choices)
         self.update_filter_choices()
         form.setVerticalSpacing(6)
         form.addRow("Survey", self.survey_combo)
         form.addRow("Filter", self.filter_combo)
         form.addRow("Field", self.size_spin)
-        form.addRow("Pixel scale / WCS hint", self.pixscale_spin)
+        form.addRow("Pixel scale", self.pixscale_spin)
         form.addRow(self.load_button)
-        form.addRow(self.solve_observed_wcs_check)
-        form.addRow(self.align_observed_north_up_check)
-        form.addRow(self.load_observed_button)
         layout.addWidget(box)
+
+        observed_box = QGroupBox("Observed FITS Image")
+        observed_form = QFormLayout(observed_box)
+        self.observed_pixscale_spin = QDoubleSpinBox()
+        self.observed_pixscale_spin.setRange(0.05, 5.0)
+        self.observed_pixscale_spin.setSuffix(" arcsec/pix")
+        self.observed_pixscale_spin.setValue(0.262)
+        self.observed_pixscale_spin.setDecimals(3)
+        self.solve_observed_wcs_check = QCheckBox("Solve WCS with SExtractor + Astrometry.net")
+        self.align_observed_north_up_check = QCheckBox("Align north up, east left")
+        self.align_observed_north_up_check.setChecked(True)
+        self.load_observed_button = QPushButton("Open Observed FITS...")
+        self.load_observed_button.clicked.connect(self.load_observed_image)
+        observed_form.setVerticalSpacing(6)
+        observed_form.addRow("WCS pixel scale hint", self.observed_pixscale_spin)
+        observed_form.addRow(self.solve_observed_wcs_check)
+        observed_form.addRow(self.align_observed_north_up_check)
+        observed_form.addRow(self.load_observed_button)
+        layout.addWidget(observed_box)
 
         contrast_box = QGroupBox("Contrast")
         contrast_form = QFormLayout(contrast_box)
@@ -696,7 +707,7 @@ class MainWindow(QMainWindow):
         filename, _ = QFileDialog.getOpenFileName(self, "Open observed FITS image", "", "FITS images (*.fits *.fit *.fts);;All files (*)")
         if filename:
             solve_wcs = self.solve_observed_wcs_check.isChecked()
-            scale_hint = self.pixscale_spin.value() if solve_wcs else None
+            scale_hint = self.observed_pixscale_spin.value() if solve_wcs else None
             self._run_worker(
                 "Solving WCS and loading observed FITS..." if solve_wcs else "Loading observed FITS image...",
                 load_observed_with_fwhm_estimate, self._image_loaded, Path(filename), self.target,

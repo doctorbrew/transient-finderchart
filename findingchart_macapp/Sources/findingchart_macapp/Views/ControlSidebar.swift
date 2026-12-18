@@ -9,6 +9,7 @@ struct ControlSidebar: View {
             VStack(alignment: .leading, spacing: 12) {
                 targetSection
                 archiveImageSection
+                observedImageSection
                 injectedSourceSection
                 contrastSection
                 slitSection
@@ -44,7 +45,7 @@ struct ControlSidebar: View {
 
     private var archiveImageSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(systemName: "photo", title: "Image")
+            SectionHeader(systemName: "photo", title: "Archive Survey Image")
             Picker("Survey", selection: $vm.params.survey) {
                 ForEach(vm.surveys, id: \.self) { Text($0).tag($0) }
             }
@@ -54,9 +55,17 @@ struct ControlSidebar: View {
             }
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
                 NumericField(title: "Field", unit: "arcmin", value: $vm.params.sizeArcmin, digits: 2)
-                NumericField(title: "Pixel scale / WCS hint", unit: "\"/pix", value: $vm.params.pixelScaleArcsec, digits: 3)
+                NumericField(title: "Pixel scale", unit: "\"/pix", value: $vm.params.pixelScaleArcsec, digits: 3)
             }
             ActionButton(title: "Load Archive Image", systemName: "square.and.arrow.down", disabled: vm.isRunning, action: vm.loadImage)
+        }
+        .glassCard()
+    }
+
+    private var observedImageSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(systemName: "folder", title: "Observed FITS Image")
+            NumericField(title: "WCS pixel scale hint", unit: "\"/pix", value: $vm.params.pixelScaleArcsec, digits: 3)
             LabeledToggle(title: "Solve observed WCS with SExtractor + Astrometry.net", value: $vm.params.solveObservedWCS)
             LabeledToggle(title: "Align observed image north up, east left", value: $vm.params.alignObservedNorthUp)
             ActionButton(title: "Open Observed FITS...", systemName: "folder", disabled: vm.isRunning) {

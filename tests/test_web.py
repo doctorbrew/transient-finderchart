@@ -73,7 +73,8 @@ def test_web_passes_wcs_solve_option_for_observed_fits(monkeypatch, tmp_path):
     monkeypatch.setattr("findingchart_guiplotter.web.export_chart", lambda path, image, target, settings: path.write_text("ok"))
     render_from_payload({
         "ra_deg": 210, "dec_deg": 54, "image_source": "observed", "solve_observed_wcs": True,
-        "pixel_scale_arcsec": 0.36, "observed_fits_base64": base64.b64encode(path.read_bytes()).decode(),
+        "pixel_scale_arcsec": 0.262, "observed_pixel_scale_arcsec": 0.36,
+        "observed_fits_base64": base64.b64encode(path.read_bytes()).decode(),
     })
     assert captured == {"scale": 0.36}
 

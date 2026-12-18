@@ -115,7 +115,7 @@ def render_from_payload(payload: dict) -> str:
         solve_wcs = payload_bool(payload, "solve_observed_wcs", False)
         image = read_observed_fits(
             fits_payload, name, target, solve_wcs=solve_wcs,
-            pixel_scale_arcsec=request.pixel_scale_arcsec if solve_wcs else None,
+            pixel_scale_arcsec=float(payload.get("observed_pixel_scale_arcsec") or request.pixel_scale_arcsec) if solve_wcs else None,
             align_north_up=payload_bool(payload, "align_observed_north_up", True),
         )
         request.size_arcmin = image_fov_arcsec(image) / 60.0
@@ -229,21 +229,29 @@ INDEX_HTML = """<!doctype html>
           <label>Dec deg <input name="dec_deg" value="54.311651" required></label>
         </fieldset>
         <fieldset>
-          <legend>Image</legend>
-          <label>Source <select name="image_source"><option value="archive">Archive survey</option><option value="observed">Observed FITS</option></select></label>
+          <legend>Archive survey image</legend>
+          <label class="check"><input type="radio" name="image_source" value="archive" checked> Use archive survey</label>
+          <label>Survey <select name="survey"><option>Pan-STARRS</option><option>Legacy Survey</option><option>DSS2</option><option>2MASS</option></select></label>
+          <label>Filter <select name="filter"><option>color</option><option>g</option><option>r</option><option>i</option><option>z</option><option>y</option><option>red</option><option>blue</option><option>ir</option><option>J</option><option>H</option><option>K</option></select></label>
+          <div class="row">
+            <label>Field arcmin <input name="size_arcmin" value="3.0"></label>
+            <label>Pixel scale <input name="pixel_scale_arcsec" value="0.262"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Observed FITS image</legend>
+          <label class="check"><input type="radio" name="image_source" value="observed"> Use observed FITS</label>
           <label>Observed FITS file <input name="observed_fits_file" type="file" accept=".fits,.fit,.fts"></label>
           <label class="check"><input type="checkbox" name="solve_observed_wcs"> Solve WCS with SExtractor + Astrometry.net</label>
           <label class="check"><input type="checkbox" name="align_observed_north_up" checked> Align observed image north up, east left (crop edges)</label>
-          <small>Observed FITS needs celestial WCS unless solving is selected. Use Pixel scale below as an approximate hint. The target must be in the image.</small>
-          <label>Survey <select name="survey"><option>Pan-STARRS</option><option>Legacy Survey</option><option>DSS2</option><option>2MASS</option></select></label>
-          <label>Filter <select name="filter"><option>color</option><option>g</option><option>r</option><option>i</option><option>z</option><option>y</option><option>red</option><option>blue</option><option>ir</option><option>J</option><option>H</option><option>K</option></select></label>
+          <label>WCS pixel scale hint <input name="observed_pixel_scale_arcsec" value="0.262"></label>
+          <small>Observed FITS needs celestial WCS unless solving is selected. The target must be in the image.</small>
+        </fieldset>
+        <fieldset>
+          <legend>Chart appearance</legend>
           <label>Stretch <select name="contrast_stretch"><option>arcsinh</option><option>linear</option><option>sqrt</option><option>log</option></select></label>
           <div class="row"><label>Colormap <select name="colormap"><option>gray_r</option><option>inferno</option><option>icefire</option><option>twilight</option><option>jet</option><option>turbo</option><option>Hiroshige</option><option>viridis</option><option>RdBu</option></select></label><label class="check"><input type="checkbox" name="invert_colormap"> Invert</label></div>
           <label>Label color <select name="annotation_color"><option>xkcd:bright red</option><option>xkcd:dodger blue</option><option>xkcd:black</option><option>xkcd:white</option><option>xkcd:turquoise</option><option>xkcd:bright yellow</option></select></label>
-          <div class="row">
-            <label>Field arcmin <input name="size_arcmin" value="3.0"></label>
-            <label>Pixscale / WCS hint <input name="pixel_scale_arcsec" value="0.262"></label>
-          </div>
           <label>Contrast <input name="contrast_percentile" type="range" min="95.0" max="99.9" step="0.1" value="99.3"></label>
         </fieldset>
         <fieldset>
@@ -278,6 +286,9 @@ INDEX_HTML = """<!doctype html>
     const button = document.getElementById("render");
     const chart = document.getElementById("chart");
     const empty = document.getElementById("empty");
+    form.elements.observed_fits_file.addEventListener("change", () => {
+      form.querySelector('input[name="image_source"][value="observed"]').checked = true;
+    });
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
