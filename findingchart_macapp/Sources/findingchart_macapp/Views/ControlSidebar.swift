@@ -87,6 +87,12 @@ struct ControlSidebar: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(systemName: "sparkle.magnifyingglass", title: "Injected SN")
             LabeledToggle(title: "Injected SN", value: $vm.params.showInjectedSource)
+            Text("Chart note")
+                .font(AppFont.body(11))
+                .foregroundStyle(Palette.textSecondary)
+            TextEditor(text: $vm.params.injectionNote)
+                .font(AppFont.body(11))
+                .frame(height: 68)
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
                 NumericField(title: "Brightness", unit: "mag", value: $vm.params.psfMagnitude, digits: 1)
                 NumericField(title: "FWHM", unit: "\"", value: $vm.params.psfFwhmArcsec, digits: 2)
@@ -109,6 +115,7 @@ struct ControlSidebar: View {
         .onChange(of: vm.params.psfFwhmArcsec) { _, _ in vm.scheduleLiveRender() }
         .onChange(of: vm.params.insetZoomFactor) { _, _ in vm.scheduleLiveRender() }
         .onChange(of: vm.params.showInjectedSource) { _, _ in vm.scheduleLiveRender() }
+        .onChange(of: vm.params.injectionNote) { _, _ in vm.scheduleLiveRender() }
     }
 
     private var contrastSection: some View {

@@ -53,7 +53,7 @@ from .image_fetchers import (
     preferred_filter_choice,
 )
 from .mpl_compat import ensure_astropy_wcsaxes_compat
-from .models import ChartSettings, ImageData, ImageRequest, Target
+from .models import DEFAULT_INJECTION_NOTE, DEFAULT_OBSERVED_INJECTION_NOTE, ChartSettings, ImageData, ImageRequest, Target
 from .observatories import OBSERVATORIES, parallactic_angle_deg
 from .renderer import (
     CHART_FIGSIZE_INCHES,
@@ -385,6 +385,9 @@ class MainWindow(QMainWindow):
         source_form = QFormLayout(source_box)
         self.inject_check = QCheckBox("Show injected SN")
         self.inject_check.setChecked(False)
+        self.injection_note_edit = QTextEdit()
+        self.injection_note_edit.setPlainText(DEFAULT_INJECTION_NOTE)
+        self.injection_note_edit.setFixedHeight(72)
         self.magnitude_spin = QDoubleSpinBox()
         self.magnitude_spin.setRange(8.0, 24.0)
         self.magnitude_spin.setValue(18.0)
@@ -401,6 +404,7 @@ class MainWindow(QMainWindow):
         inset_zoom_layout.addWidget(self.inset_zoom_slider, 1)
         inset_zoom_layout.addWidget(self.inset_zoom_value_label, 0)
         source_form.addRow(self.inject_check)
+        source_form.addRow("Chart note", self.injection_note_edit)
         source_form.addRow("Brightness / mag", self.magnitude_spin)
         source_form.addRow("Inset Zoom-in", inset_zoom_row)
         return source_box
@@ -611,6 +615,7 @@ class MainWindow(QMainWindow):
         self.annotation_color_combo.currentTextChanged.connect(self.update_chart_from_controls)
         self.observatory_combo.currentTextChanged.connect(self.update_pa_from_mode)
         self.datetime_edit.dateTimeChanged.connect(self.update_pa_from_mode)
+        self.injection_note_edit.textChanged.connect(self.update_chart_from_controls)
         self.update_contrast_label()
         self.update_inset_zoom_label()
         return page
@@ -718,6 +723,12 @@ class MainWindow(QMainWindow):
         self.load_button.setEnabled(True)
         image, measured_fwhm_arcsec, measured_star_count, recommended_magnitude = result
         self.image = image
+        if self.injection_note_edit.toPlainText() in (DEFAULT_INJECTION_NOTE, DEFAULT_OBSERVED_INJECTION_NOTE):
+            self.injection_note_edit.blockSignals(True)
+            self.injection_note_edit.setPlainText(
+                DEFAULT_OBSERVED_INJECTION_NOTE if image.survey == "Observed image" else DEFAULT_INJECTION_NOTE
+            )
+            self.injection_note_edit.blockSignals(False)
         if measured_fwhm_arcsec is not None and self._uses_last_auto_value(
             self.fwhm_spin.value(), self._last_auto_psf_fwhm_arcsec, default_value=1.0, tolerance=1.0e-4
         ):
@@ -775,6 +786,7 @@ class MainWindow(QMainWindow):
             show_injected_source=self.inject_check.isChecked(),
             show_crosshair=self.crosshair_check.isChecked(),
             show_slit=self.slit_check.isChecked(),
+            injection_note=self.injection_note_edit.toPlainText(),
             show_compass=self.compass_check.isChecked(),
             observation_time=qdatetime_to_datetime(self.datetime_edit.dateTime()),
             observatory_name=self.observatory_combo.currentText(),

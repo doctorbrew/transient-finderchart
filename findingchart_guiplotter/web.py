@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlparse
 
 from .catalog import DEFAULT_CATALOG_MAX_DISTANCE_ARCSEC, query_catalog_sources
 from .image_fetchers import fetch_image, mode_and_band_from_filter_choice, preferred_filter_choice, read_observed_fits
-from .models import ChartSettings, ImageRequest, Target
+from .models import DEFAULT_INJECTION_NOTE, ChartSettings, ImageRequest, Target
 from .renderer import export_chart, image_fov_arcsec, measured_image_fwhm_arcsec
 
 
@@ -144,6 +144,7 @@ def render_from_payload(payload: dict) -> str:
         psf_model=str(payload.get("psf_model") or "moffat"),
         show_slit=payload_bool(payload, "show_slit", False),
         show_injected_source=payload_bool(payload, "show_injected_source", False),
+        injection_note=str(payload.get("injection_note") or DEFAULT_INJECTION_NOTE),
         show_crosshair=payload_bool(payload, "show_crosshair", True),
         show_compass=payload_bool(payload, "show_compass", True),
         contrast_stretch=str(payload.get("contrast_stretch") or "arcsinh"),
@@ -205,7 +206,7 @@ INDEX_HTML = """<!doctype html>
     fieldset { border: 1px solid #d9dde3; border-radius: 6px; margin: 0 0 14px; padding: 12px; }
     legend { font-size: 12px; font-weight: 700; color: #555f6d; padding: 0 4px; }
     label { display: grid; gap: 4px; font-size: 12px; font-weight: 650; margin: 0 0 10px; }
-    input, select { box-sizing: border-box; width: 100%; border: 1px solid #b8c0cc; border-radius: 4px; padding: 8px; font: inherit; background: #fff; }
+    input, select, textarea { box-sizing: border-box; width: 100%; border: 1px solid #b8c0cc; border-radius: 4px; padding: 8px; font: inherit; background: #fff; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .check { display: flex; align-items: center; gap: 8px; font-weight: 650; }
     .check input { width: auto; }
@@ -259,6 +260,7 @@ INDEX_HTML = """<!doctype html>
           <label>Catalog <select name="catalog"><option>None</option><option>Gaia DR3</option><option>Pan-STARRS DR2</option><option>Gaia DR3 + Pan-STARRS DR2</option></select></label>
           <label>Catalog max distance <input name="catalog_max_distance_arcsec" value="10.0"></label>
           <label class="check"><input type="checkbox" name="show_injected_source"> Inject SN</label>
+          <label>Chart note <textarea name="injection_note" rows="3">The SN shown is an injected PSF at the source location for illustration on this archival image.</textarea></label>
           <label>SN mag <input name="psf_magnitude" type="number" min="8" max="24" step="0.1" value="18.0"></label>
           <label>PSF model <select name="psf_model"><option>moffat</option><option>empirical core</option><option>empirical hybrid</option><option>gaussian taper</option></select></label>
           <label>Zoom-in panel <input name="inset_zoom_factor" type="range" min="3" max="12" step="1" value="6"></label>
@@ -286,8 +288,18 @@ INDEX_HTML = """<!doctype html>
     const button = document.getElementById("render");
     const chart = document.getElementById("chart");
     const empty = document.getElementById("empty");
+    const archiveNote = "The SN shown is an injected PSF at the source location for illustration on this archival image.";
+    const observedNote = "The SN shown is an injected PSF at the source location for illustration on this observed image.";
+    const updateDefaultNote = () => {
+      const field = form.elements.injection_note;
+      if (field.value === archiveNote || field.value === observedNote) {
+        field.value = form.querySelector('input[name="image_source"]:checked').value === "observed" ? observedNote : archiveNote;
+      }
+    };
+    form.querySelectorAll('input[name="image_source"]').forEach(radio => radio.addEventListener("change", updateDefaultNote));
     form.elements.observed_fits_file.addEventListener("change", () => {
       form.querySelector('input[name="image_source"][value="observed"]').checked = true;
+      updateDefaultNote();
     });
 
     form.addEventListener("submit", async (event) => {

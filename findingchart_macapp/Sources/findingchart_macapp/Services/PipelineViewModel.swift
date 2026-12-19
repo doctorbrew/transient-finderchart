@@ -89,6 +89,11 @@ final class PipelineViewModel: ObservableObject {
             let previousMeasuredFwhm = self.result?.measuredFwhmArcsec
             let previousRecommendedMagnitude = self.result?.recommendedPsfMagnitude
             self.applyTarget(output.target)
+            if [PipelineParams.defaultArchiveInjectionNote, PipelineParams.defaultObservedInjectionNote].contains(self.params.injectionNote) {
+                self.params.injectionNote = output.survey == "Observed image"
+                    ? PipelineParams.defaultObservedInjectionNote
+                    : PipelineParams.defaultArchiveInjectionNote
+            }
             if let cache = output.imageCachePath {
                 self.params.imageCachePath = cache
             }

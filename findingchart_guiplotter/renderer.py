@@ -5,6 +5,7 @@ import sys
 import contextlib
 import io
 import shutil
+import textwrap
 import warnings
 from pathlib import Path
 
@@ -32,7 +33,7 @@ from .empirical_psf import (
     normalize_psf_model,
 )
 from .mpl_compat import ensure_astropy_wcsaxes_compat
-from .models import ChartSettings, ImageData, Target
+from .models import DEFAULT_INJECTION_NOTE, DEFAULT_OBSERVED_INJECTION_NOTE, ChartSettings, ImageData, Target
 
 try:
     import scienceplots  # noqa: F401
@@ -448,6 +449,7 @@ def draw_chart(ax, image: ImageData, target: Target, settings: ChartSettings) ->
     target_coord = SkyCoord(target.ra_deg * u.deg, target.dec_deg * u.deg)
     x, y = world_to_scalar_pixel(image, target_coord)
     draw_metadata_box(ax, image, target, settings)
+    draw_injection_note(ax, image, settings)
     draw_inset(ax, image, data, target, settings, norm)
     if settings.show_crosshair:
         draw_sn_marker(ax, image, target, settings, x, y)
@@ -636,6 +638,39 @@ def draw_metadata_box(ax, image: ImageData, target: Target, settings: ChartSetti
         linespacing=1.2,
         bbox={"facecolor": "xkcd:white", "alpha": 0.85, "edgecolor": "xkcd:dark", "linewidth": 0.5, "pad": 0.4, "boxstyle":'round',
 },
+    )
+
+
+def injection_note_text(image: ImageData, settings: ChartSettings) -> str:
+    note = settings.injection_note.strip() or DEFAULT_INJECTION_NOTE
+    if note == DEFAULT_INJECTION_NOTE and image.survey == "Observed image":
+        return DEFAULT_OBSERVED_INJECTION_NOTE
+    return note
+
+
+def _latex_safe_note(text: str) -> str:
+    if not plt.rcParams["text.usetex"]:
+        return text
+    replacements = {
+        "\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$",
+        "#": r"\#", "_": r"\_", "{": r"\{", "}": r"\}",
+        "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
+    }
+    return "".join(replacements.get(char, char) for char in text)
+
+
+def draw_injection_note(ax, image: ImageData, settings: ChartSettings) -> None:
+    if not settings.show_injected_source:
+        return
+    note = injection_note_text(image, settings)
+    lines = [wrapped for line in note.splitlines() for wrapped in (textwrap.wrap(line, width=58) or [""])]
+    ax.text(
+        0.02, 0.82, _latex_safe_note("\n".join(lines)),
+        transform=ax.transAxes, ha="left", va="top", color=TEXT_COLOR,
+        fontsize=CHART_AXIS_TICK_FONTSIZE_PT, fontfamily=SCIENCE_FONT_FAMILY,
+        linespacing=1.2, zorder=1000,
+        bbox={"facecolor": "xkcd:white", "alpha": 0.85, "edgecolor": TEXT_COLOR,
+              "linewidth": 0.5, "pad": 0.4, "boxstyle": "round"},
     )
 
 

@@ -9,7 +9,7 @@ from matplotlib.patches import ConnectionPatch
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 
 from findingchart_guiplotter.image_fetchers import centered_tan_wcs
-from findingchart_guiplotter.models import ChartSettings, ImageData, Target
+from findingchart_guiplotter.models import DEFAULT_INJECTION_NOTE, ChartSettings, ImageData, Target
 from findingchart_guiplotter.catalog import CatalogSource
 from findingchart_guiplotter.renderer import (
     INSET_DISPLAY_LINEAR_SCALE,
@@ -23,6 +23,7 @@ from findingchart_guiplotter.renderer import (
     resolve_plot_colormap,
     estimate_catalog_flux_scale,
     image_with_injected_psf,
+    injection_note_text,
     recommended_injected_magnitude,
     injected_reference_mag,
     magnitude_flux_scale,
@@ -96,6 +97,48 @@ def test_chart_export_keeps_seven_inch_figure_and_minimum_300_dpi(monkeypatch, t
         assert output.info["dpi"][1] >= 299.9
         assert output.size == (2100, 2100)
     assert captured["figsize"] == pytest.approx((7.0, 7.0))
+
+
+def test_injected_psf_note_is_boxed_and_conditional():
+    target = Target("SN", 210.0, 54.0)
+    image = ImageData(
+        np.ones((51, 51)), centered_tan_wcs(target, 51, 51, 0.25),
+        "Pan-STARRS", "r", "Single band",
+    )
+
+    def chart(settings):
+        figure = Figure(figsize=(7, 7), dpi=80)
+        FigureCanvasAgg(figure)
+        ax = figure.add_subplot(111, projection=image.wcs)
+        draw_chart(ax, image, target, settings)
+        return ax
+
+    without_injection = chart(ChartSettings())
+    assert not any("injected PSF" in text.get_text() for text in without_injection.texts)
+
+    with_injection = chart(ChartSettings(show_injected_source=True))
+    notes = [text for text in with_injection.texts if "injected PSF" in text.get_text()]
+    assert len(notes) == 1
+    assert "archival image" in notes[0].get_text()
+    assert notes[0].get_bbox_patch() is not None
+
+
+def test_injection_note_respects_observed_image_and_custom_text():
+    target = Target("SN", 210.0, 54.0)
+    observed = ImageData(
+        np.ones((51, 51)), centered_tan_wcs(target, 51, 51, 0.25),
+        "Observed image", "acquisition", "Single band",
+    )
+    assert "observed image" in injection_note_text(observed, ChartSettings())
+    assert "archival image" in DEFAULT_INJECTION_NOTE
+    custom = "Injected PSF at SN_2026abc & 50% flux"
+    assert injection_note_text(observed, ChartSettings(injection_note=custom)) == custom
+
+    figure = Figure(figsize=(7, 7), dpi=80)
+    FigureCanvasAgg(figure)
+    ax = figure.add_subplot(111, projection=observed.wcs)
+    draw_chart(ax, observed, target, ChartSettings(show_injected_source=True, injection_note=custom))
+    figure.canvas.draw()
 
 
 def test_centered_wcs_maps_target_to_displayed_pixel_center():

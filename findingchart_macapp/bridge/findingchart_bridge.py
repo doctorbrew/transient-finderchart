@@ -391,6 +391,7 @@ def _settings(payload: dict[str, Any], target, catalog_sources: list[Any]):
         observation_time=observation_time,
         observatory_name=str(payload.get("observatoryName") or "La Palma"),
         catalog_sources=catalog_sources,
+        injection_note=str(payload.get("injectionNote") or ""),
         selected_catalog_source_label=selected,
         auto_contrast=bool(payload.get("autoContrast", True)),
         vmin=float(payload["vmin"]) if payload.get("vmin") not in (None, "") else None,

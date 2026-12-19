@@ -8,6 +8,13 @@ import numpy as np
 from astropy.wcs import WCS
 
 
+DEFAULT_INJECTION_NOTE = (
+    "The SN shown is an injected PSF at the source location "
+    "for illustration on this archival image."
+)
+DEFAULT_OBSERVED_INJECTION_NOTE = DEFAULT_INJECTION_NOTE.replace("archival image", "observed image")
+
+
 @dataclass
 class Target:
     display_name: str
@@ -64,6 +71,7 @@ class ChartSettings:
     psf_model: str = "moffat"
     psf_fwhm_arcsec: float = 1.0
     show_injected_source: bool = False
+    injection_note: str = DEFAULT_INJECTION_NOTE
     show_crosshair: bool = True
     show_slit: bool = False
     show_compass: bool = True
