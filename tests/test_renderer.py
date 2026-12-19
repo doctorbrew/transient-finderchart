@@ -123,7 +123,17 @@ def test_injected_psf_note_is_boxed_and_conditional():
     assert notes[0].get_bbox_patch() is not None
     assert notes[0].get_position() == pytest.approx((0.02, 0.06))
     assert notes[0].get_fontsize() == 9
+    assert notes[0].get_color()[3] == pytest.approx(0.8)
     assert len(notes[0].get_text().splitlines()) >= 4
+    plain_note = with_injection.text(
+        0.02, 0.4, notes[0].get_text(), fontsize=9, fontfamily=notes[0].get_fontfamily(),
+        linespacing=1.2, bbox={"facecolor": "white", "alpha": 0.85, "pad": 0.4, "boxstyle": "round"},
+    )
+    with_injection.figure.canvas.draw()
+    renderer = with_injection.figure.canvas.get_renderer()
+    wide_box = notes[0].get_bbox_patch().get_window_extent(renderer)
+    plain_box = plain_note.get_bbox_patch().get_window_extent(renderer)
+    assert wide_box.width / plain_box.width == pytest.approx(1.2, rel=0.01)
     assert with_injection.title.get_fontsize() == pytest.approx(14.4)
     assert with_injection.coords[0].axislabels.get_size() == pytest.approx(14.4)
     assert with_injection.coords[0].ticklabels.get_size() == pytest.approx(10.8)

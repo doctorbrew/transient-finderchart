@@ -16,8 +16,10 @@ from astropy.coordinates import SkyCoord
 from astropy.stats import sigma_clipped_stats
 from astropy.visualization import AsinhStretch, ImageNormalize, LinearStretch, LogStretch, PercentileInterval, SqrtStretch
 from astropy.wcs.utils import proj_plane_pixel_scales
+from matplotlib.colors import to_rgba
 from matplotlib.figure import Figure
 from matplotlib.patches import ConnectionPatch, Polygon, Rectangle
+from matplotlib.text import Text
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from pypalettes import load_cmap
 
@@ -662,6 +664,17 @@ def _latex_safe_note(text: str) -> str:
     return "".join(replacements.get(char, char) for char in text)
 
 
+class _WiderChartNote(Text):
+    def update_bbox_position_size(self, renderer) -> None:
+        super().update_bbox_position_size(renderer)
+        patch = self.get_bbox_patch()
+        if patch is None:
+            return
+        x, y, width, height = patch.get_bbox().bounds
+        extra_width = patch.get_window_extent(renderer).width * 0.2
+        patch.set_bounds(x - extra_width if self.get_ha() == "right" else x, y, width + extra_width, height)
+
+
 def draw_injection_note(ax, image: ImageData, settings: ChartSettings) -> None:
     if not settings.show_injected_source:
         return
@@ -669,15 +682,16 @@ def draw_injection_note(ax, image: ImageData, settings: ChartSettings) -> None:
     lines = [wrapped for line in note.splitlines() for wrapped in (textwrap.wrap(line, width=24) or [""])]
     x = float(np.clip(settings.injection_note_x, 0.02, 0.98))
     y = float(np.clip(settings.injection_note_y, 0.02, 0.98))
-    ax.text(
+    artist = _WiderChartNote(
         x, y, _latex_safe_note("\n".join(lines)),
         transform=ax.transAxes, ha="right" if x > 0.5 else "left",
-        va="top" if y > 0.5 else "bottom", color=TEXT_COLOR,
+        va="top" if y > 0.5 else "bottom", color=to_rgba(TEXT_COLOR, alpha=0.8),
         fontsize=CHART_NOTE_FONTSIZE_PT, fontfamily=SCIENCE_FONT_FAMILY,
         linespacing=1.2, zorder=1000,
         bbox={"facecolor": "xkcd:white", "alpha": 0.85, "edgecolor": TEXT_COLOR,
               "linewidth": 0.5, "pad": 0.4, "boxstyle": "round"},
     )
+    ax.add_artist(artist)
 
 
 def slit_instruction_text(settings: ChartSettings) -> str:
