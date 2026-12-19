@@ -388,6 +388,14 @@ class MainWindow(QMainWindow):
         self.injection_note_edit = QTextEdit()
         self.injection_note_edit.setPlainText(DEFAULT_INJECTION_NOTE)
         self.injection_note_edit.setFixedHeight(72)
+        self.injection_note_x_spin = QSpinBox()
+        self.injection_note_x_spin.setRange(2, 98)
+        self.injection_note_x_spin.setSuffix(" %")
+        self.injection_note_x_spin.setValue(2)
+        self.injection_note_y_spin = QSpinBox()
+        self.injection_note_y_spin.setRange(2, 98)
+        self.injection_note_y_spin.setSuffix(" %")
+        self.injection_note_y_spin.setValue(6)
         self.magnitude_spin = QDoubleSpinBox()
         self.magnitude_spin.setRange(8.0, 24.0)
         self.magnitude_spin.setValue(18.0)
@@ -405,6 +413,8 @@ class MainWindow(QMainWindow):
         inset_zoom_layout.addWidget(self.inset_zoom_value_label, 0)
         source_form.addRow(self.inject_check)
         source_form.addRow("Chart note", self.injection_note_edit)
+        source_form.addRow("X from left", self.injection_note_x_spin)
+        source_form.addRow("Y from bottom", self.injection_note_y_spin)
         source_form.addRow("Brightness / mag", self.magnitude_spin)
         source_form.addRow("Inset Zoom-in", inset_zoom_row)
         return source_box
@@ -597,6 +607,8 @@ class MainWindow(QMainWindow):
             self.vmin_spin,
             self.vmax_spin,
             self.inject_check,
+            self.injection_note_x_spin,
+            self.injection_note_y_spin,
             self.auto_contrast_check,
             self.crosshair_check,
             self.slit_check,
@@ -613,9 +625,9 @@ class MainWindow(QMainWindow):
         self.colormap_combo.currentTextChanged.connect(self.update_chart_from_controls)
         self.invert_colormap_check.stateChanged.connect(self.update_chart_from_controls)
         self.annotation_color_combo.currentTextChanged.connect(self.update_chart_from_controls)
+        self.injection_note_edit.textChanged.connect(self.update_chart_from_controls)
         self.observatory_combo.currentTextChanged.connect(self.update_pa_from_mode)
         self.datetime_edit.dateTimeChanged.connect(self.update_pa_from_mode)
-        self.injection_note_edit.textChanged.connect(self.update_chart_from_controls)
         self.update_contrast_label()
         self.update_inset_zoom_label()
         return page
@@ -784,9 +796,11 @@ class MainWindow(QMainWindow):
             psf_model=self.psf_model_combo.currentText(),
             psf_fwhm_arcsec=self.fwhm_spin.value(),
             show_injected_source=self.inject_check.isChecked(),
+            injection_note=self.injection_note_edit.toPlainText(),
+            injection_note_x=self.injection_note_x_spin.value() / 100.0,
+            injection_note_y=self.injection_note_y_spin.value() / 100.0,
             show_crosshair=self.crosshair_check.isChecked(),
             show_slit=self.slit_check.isChecked(),
-            injection_note=self.injection_note_edit.toPlainText(),
             show_compass=self.compass_check.isChecked(),
             observation_time=qdatetime_to_datetime(self.datetime_edit.dateTime()),
             observatory_name=self.observatory_combo.currentText(),

@@ -145,6 +145,8 @@ def render_from_payload(payload: dict) -> str:
         show_slit=payload_bool(payload, "show_slit", False),
         show_injected_source=payload_bool(payload, "show_injected_source", False),
         injection_note=str(payload.get("injection_note") or DEFAULT_INJECTION_NOTE),
+        injection_note_x=float(payload.get("injection_note_x_percent", 2)) / 100.0,
+        injection_note_y=float(payload.get("injection_note_y_percent", 6)) / 100.0,
         show_crosshair=payload_bool(payload, "show_crosshair", True),
         show_compass=payload_bool(payload, "show_compass", True),
         contrast_stretch=str(payload.get("contrast_stretch") or "arcsinh"),
@@ -261,6 +263,10 @@ INDEX_HTML = """<!doctype html>
           <label>Catalog max distance <input name="catalog_max_distance_arcsec" value="10.0"></label>
           <label class="check"><input type="checkbox" name="show_injected_source"> Inject SN</label>
           <label>Chart note <textarea name="injection_note" rows="3">The SN shown is an injected PSF at the source location for illustration on this archival image.</textarea></label>
+          <div class="row">
+            <label>X from left (%) <input name="injection_note_x_percent" type="number" min="2" max="98" value="2"></label>
+            <label>Y from bottom (%) <input name="injection_note_y_percent" type="number" min="2" max="98" value="6"></label>
+          </div>
           <label>SN mag <input name="psf_magnitude" type="number" min="8" max="24" step="0.1" value="18.0"></label>
           <label>PSF model <select name="psf_model"><option>moffat</option><option>empirical core</option><option>empirical hybrid</option><option>gaussian taper</option></select></label>
           <label>Zoom-in panel <input name="inset_zoom_factor" type="range" min="3" max="12" step="1" value="6"></label>

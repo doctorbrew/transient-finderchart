@@ -26,6 +26,8 @@ struct PipelineParams: Codable, Equatable {
     var insetZoomFactor: Double = 6.0
     var showInjectedSource: Bool = false
     var injectionNote: String = Self.defaultArchiveInjectionNote
+    var injectionNoteX: Double = 0.02
+    var injectionNoteY: Double = 0.06
     var showCrosshair: Bool = true
     var showSlit: Bool = false
     var showCompass: Bool = true

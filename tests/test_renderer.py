@@ -121,6 +121,18 @@ def test_injected_psf_note_is_boxed_and_conditional():
     assert len(notes) == 1
     assert "archival image" in notes[0].get_text()
     assert notes[0].get_bbox_patch() is not None
+    assert notes[0].get_position() == pytest.approx((0.02, 0.06))
+    assert notes[0].get_fontsize() == 9
+    assert len(notes[0].get_text().splitlines()) >= 4
+    assert with_injection.title.get_fontsize() == pytest.approx(14.4)
+    assert with_injection.coords[0].axislabels.get_size() == pytest.approx(14.4)
+    assert with_injection.coords[0].ticklabels.get_size() == pytest.approx(10.8)
+    assert with_injection.texts[0].get_fontsize() == pytest.approx(12.0)
+
+    moved = chart(ChartSettings(show_injected_source=True, injection_note_x=0.75, injection_note_y=0.85))
+    moved_note = next(text for text in moved.texts if "injected PSF" in text.get_text())
+    assert moved_note.get_position() == pytest.approx((0.75, 0.85))
+    assert (moved_note.get_ha(), moved_note.get_va()) == ("right", "top")
 
 
 def test_injection_note_respects_observed_image_and_custom_text():

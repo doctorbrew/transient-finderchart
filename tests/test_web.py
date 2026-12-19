@@ -31,6 +31,7 @@ def test_render_from_payload_defaults_catalog_distance_cut(monkeypatch, tmp_path
     def fake_export(path, image, target, settings):
         captured["inject"] = settings.show_injected_source
         captured["note"] = settings.injection_note
+        captured["note_position"] = (settings.injection_note_x, settings.injection_note_y)
         path.write_text("ok")
     monkeypatch.setattr("findingchart_guiplotter.web.export_chart", fake_export)
     monkeypatch.setattr("findingchart_guiplotter.web.WEB_OUTPUT_DIR", tmp_path)
@@ -38,11 +39,12 @@ def test_render_from_payload_defaults_catalog_distance_cut(monkeypatch, tmp_path
     image_url = render_from_payload({"ra_deg": 210.0, "dec_deg": 54.0, "catalog": "Gaia DR3"})
 
     assert image_url.startswith("/exports/finding_chart_")
-    assert captured == {"catalog": "Gaia DR3", "max_distance_arcsec": DEFAULT_CATALOG_MAX_DISTANCE_ARCSEC, "inject": False, "note": DEFAULT_INJECTION_NOTE}
+    assert captured == {"catalog": "Gaia DR3", "max_distance_arcsec": DEFAULT_CATALOG_MAX_DISTANCE_ARCSEC, "inject": False, "note": DEFAULT_INJECTION_NOTE, "note_position": (0.02, 0.06)}
 
-    render_from_payload({"ra_deg": 210.0, "dec_deg": 54.0, "show_injected_source": True, "injection_note": "Custom PSF note"})
+    render_from_payload({"ra_deg": 210.0, "dec_deg": 54.0, "show_injected_source": True, "injection_note": "Custom PSF note", "injection_note_x_percent": 75, "injection_note_y_percent": 85})
     assert captured["inject"] is True
     assert captured["note"] == "Custom PSF note"
+    assert captured["note_position"] == (0.75, 0.85)
 
 
 def test_render_from_uploaded_observed_fits_exports_a_chart(monkeypatch, tmp_path):

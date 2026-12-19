@@ -49,9 +49,11 @@ CHART_FIGSIZE_INCHES = (7.0, 7.0)
 CHART_MIN_DPI = 300
 CHART_EXPORT_DPI = 400
 CHART_LAYOUT = {"left": 0.08, "right": 0.985, "bottom": 0.08, "top": 0.94}
-CHART_AXIS_TICK_FONTSIZE_PT = 9
-CHART_AXIS_LABEL_FONTSIZE_PT = 12
-CHART_TITLE_FONTSIZE_PT = 12
+CHART_TEXT_SCALE = 1.2
+CHART_AXIS_TICK_FONTSIZE_PT = 9 * CHART_TEXT_SCALE
+CHART_AXIS_LABEL_FONTSIZE_PT = 12 * CHART_TEXT_SCALE
+CHART_TITLE_FONTSIZE_PT = 12 * CHART_TEXT_SCALE
+CHART_NOTE_FONTSIZE_PT = 9
 # SCIENCE_FONT_FAMILY = "DejaVu Sans"
 # SCIENCE_FONT_FAMILY = "cursive"
 TEXT_COLOR = 'xkcd:dark'
@@ -102,11 +104,12 @@ def apply_project_style() -> None:
             
             "pdf.fonttype": 42,
             "ps.fonttype": 42,
-            "axes.labelsize": 10,
-            "axes.titlesize": 11,
-            "xtick.labelsize": 8,
-            "ytick.labelsize": 8,
-            "legend.fontsize": 8,
+            "font.size": 18 * CHART_TEXT_SCALE,
+            "axes.labelsize": 10 * CHART_TEXT_SCALE,
+            "axes.titlesize": 11 * CHART_TEXT_SCALE,
+            "xtick.labelsize": 8 * CHART_TEXT_SCALE,
+            "ytick.labelsize": 8 * CHART_TEXT_SCALE,
+            "legend.fontsize": 8 * CHART_TEXT_SCALE,
         }
     )
 
@@ -633,7 +636,7 @@ def draw_metadata_box(ax, image: ImageData, target: Target, settings: ChartSetti
         ha="left",
         va="top",
         color="xkcd:red",
-        fontsize=10,
+        fontsize=10 * CHART_TEXT_SCALE,
         fontfamily=SCIENCE_FONT_FAMILY,
         linespacing=1.2,
         bbox={"facecolor": "xkcd:white", "alpha": 0.85, "edgecolor": "xkcd:dark", "linewidth": 0.5, "pad": 0.4, "boxstyle":'round',
@@ -663,11 +666,14 @@ def draw_injection_note(ax, image: ImageData, settings: ChartSettings) -> None:
     if not settings.show_injected_source:
         return
     note = injection_note_text(image, settings)
-    lines = [wrapped for line in note.splitlines() for wrapped in (textwrap.wrap(line, width=58) or [""])]
+    lines = [wrapped for line in note.splitlines() for wrapped in (textwrap.wrap(line, width=24) or [""])]
+    x = float(np.clip(settings.injection_note_x, 0.02, 0.98))
+    y = float(np.clip(settings.injection_note_y, 0.02, 0.98))
     ax.text(
-        0.02, 0.82, _latex_safe_note("\n".join(lines)),
-        transform=ax.transAxes, ha="left", va="top", color=TEXT_COLOR,
-        fontsize=CHART_AXIS_TICK_FONTSIZE_PT, fontfamily=SCIENCE_FONT_FAMILY,
+        x, y, _latex_safe_note("\n".join(lines)),
+        transform=ax.transAxes, ha="right" if x > 0.5 else "left",
+        va="top" if y > 0.5 else "bottom", color=TEXT_COLOR,
+        fontsize=CHART_NOTE_FONTSIZE_PT, fontfamily=SCIENCE_FONT_FAMILY,
         linespacing=1.2, zorder=1000,
         bbox={"facecolor": "xkcd:white", "alpha": 0.85, "edgecolor": TEXT_COLOR,
               "linewidth": 0.5, "pad": 0.4, "boxstyle": "round"},
@@ -882,7 +888,7 @@ def draw_inset_scalebar(inset, settings: ChartSettings, scale: float, shape: tup
         color=annotation_color,
         ha="center",
         va="bottom",
-        fontsize=10,
+        fontsize=10 * CHART_TEXT_SCALE,
         # bbox={"facecolor": "black", "alpha": 0.4, "edgecolor": "none", "pad": 1.0},
     )
 
@@ -920,7 +926,7 @@ def draw_inset_sn_label(inset, settings: ChartSettings, label: str, x: float, y:
         ha="center",
         va="top",
         color=sn_label_color,
-        fontsize=9,
+        fontsize=9 * CHART_TEXT_SCALE,
         fontfamily=SCIENCE_FONT_FAMILY,
         weight="bold",
         arrowprops={
@@ -1016,14 +1022,14 @@ def draw_compass(ax, image: ImageData, settings: ChartSettings) -> None:
     ax.plot(base_x, base_y, color=annotation_color, marker='o', ms=5)
     ax.annotate("", xy=(north_x, north_y), xytext=(base_x, base_y), arrowprops={"arrowstyle": "->", "color": annotation_color, "lw": 0.9})
     ax.annotate("", xy=(east_x, east_y), xytext=(base_x, base_y), arrowprops={"arrowstyle": "->", "color": annotation_color, "lw": 0.9})
-    ax.text(north_x, north_y, "N", color=annotation_color, fontsize=10, weight="bold", ha="center", va="bottom")
+    ax.text(north_x, north_y, "N", color=annotation_color, fontsize=10 * CHART_TEXT_SCALE, weight="bold", ha="center", va="bottom")
     ax.annotate(
         "E",
         xy=(east_x, east_y),
         xytext=(-2, 0),
         textcoords="offset points",
         color=annotation_color,
-        fontsize=10,
+        fontsize=10 * CHART_TEXT_SCALE,
         weight="bold",
         ha="right",
         va="center",
@@ -1049,7 +1055,7 @@ def draw_scale_ruler(ax, image: ImageData, settings: ChartSettings, length_arcse
         center_y + 2.5 * tick,
         arcsec_label(length_arcsec),
         color=annotation_color,
-        fontsize=12,
+        fontsize=12 * CHART_TEXT_SCALE,
         weight="bold",
         ha="center",
         va="bottom",
@@ -1129,7 +1135,7 @@ def draw_catalog_marker(
             xytext=(5, 5),
             textcoords="offset points",
             color="royalblue",
-            fontsize=7,
+            fontsize=7 * CHART_TEXT_SCALE,
             ha="left",
             va="bottom",
             zorder=31,

@@ -72,6 +72,8 @@ class ChartSettings:
     psf_fwhm_arcsec: float = 1.0
     show_injected_source: bool = False
     injection_note: str = DEFAULT_INJECTION_NOTE
+    injection_note_x: float = 0.02
+    injection_note_y: float = 0.06
     show_crosshair: bool = True
     show_slit: bool = False
     show_compass: bool = True

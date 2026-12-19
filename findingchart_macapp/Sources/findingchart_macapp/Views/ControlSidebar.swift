@@ -93,6 +93,20 @@ struct ControlSidebar: View {
             TextEditor(text: $vm.params.injectionNote)
                 .font(AppFont.body(11))
                 .frame(height: 68)
+            HStack {
+                Text("X from left").frame(width: 80, alignment: .leading)
+                Slider(value: $vm.params.injectionNoteX, in: 0.02...0.98)
+                Text("\(Int((vm.params.injectionNoteX * 100).rounded()))%")
+                    .frame(width: 36, alignment: .trailing)
+            }
+            .font(AppFont.body(11))
+            HStack {
+                Text("Y from bottom").frame(width: 80, alignment: .leading)
+                Slider(value: $vm.params.injectionNoteY, in: 0.02...0.98)
+                Text("\(Int((vm.params.injectionNoteY * 100).rounded()))%")
+                    .frame(width: 36, alignment: .trailing)
+            }
+            .font(AppFont.body(11))
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
                 NumericField(title: "Brightness", unit: "mag", value: $vm.params.psfMagnitude, digits: 1)
                 NumericField(title: "FWHM", unit: "\"", value: $vm.params.psfFwhmArcsec, digits: 2)
@@ -116,6 +130,8 @@ struct ControlSidebar: View {
         .onChange(of: vm.params.insetZoomFactor) { _, _ in vm.scheduleLiveRender() }
         .onChange(of: vm.params.showInjectedSource) { _, _ in vm.scheduleLiveRender() }
         .onChange(of: vm.params.injectionNote) { _, _ in vm.scheduleLiveRender() }
+        .onChange(of: vm.params.injectionNoteX) { _, _ in vm.scheduleLiveRender() }
+        .onChange(of: vm.params.injectionNoteY) { _, _ in vm.scheduleLiveRender() }
     }
 
     private var contrastSection: some View {
