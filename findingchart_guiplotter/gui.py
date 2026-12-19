@@ -48,13 +48,16 @@ from .image_fetchers import (
     available_filter_choices,
     available_surveys,
     fetch_image,
+    load_observed_fits,
     mode_and_band_from_filter_choice,
     preferred_filter_choice,
 )
 from .mpl_compat import ensure_astropy_wcsaxes_compat
-from .models import ChartSettings, ImageData, ImageRequest, Target
+from .models import DEFAULT_INJECTION_NOTE, DEFAULT_OBSERVED_INJECTION_NOTE, ChartSettings, ImageData, ImageRequest, Target
 from .observatories import OBSERVATORIES, parallactic_angle_deg
 from .renderer import (
+    CHART_FIGSIZE_INCHES,
+    apply_chart_layout,
     draw_chart,
     export_chart,
     measured_image_fwhm_arcsec,
@@ -95,7 +98,7 @@ class Worker(QObject):
 
 class ChartCanvas(FigureCanvas):
     def __init__(self) -> None:
-        self.figure = Figure(figsize=(10, 10), tight_layout=False)
+        self.figure = Figure(figsize=CHART_FIGSIZE_INCHES, tight_layout=False)
         super().__init__(self.figure)
         self.image: ImageData | None = None
         self.target: Target | None = None
@@ -119,7 +122,7 @@ class ChartCanvas(FigureCanvas):
             try:
                 ax = self.figure.add_subplot(111, projection=self.image.wcs)
                 draw_chart(ax, self.image, self.target, self.settings)
-                self.figure.subplots_adjust(left=0.08, right=0.985, bottom=0.08, top=0.94)
+                apply_chart_layout(self.figure)
             except Exception as exc:
                 print(traceback.format_exc(), file=sys.stderr)
                 ax = self.figure.add_subplot(111)
@@ -160,8 +163,7 @@ class ChartCanvas(FigureCanvas):
         return nearest[1] if nearest is not None else None
 
 
-def load_image_with_fwhm_estimate(target: Target, request: ImageRequest) -> tuple[ImageData, float | None, int | None, float | None]:
-    image = fetch_image(target, request)
+def image_with_fwhm_estimate(image: ImageData, target: Target) -> tuple[ImageData, float | None, int | None, float | None]:
     try:
         measured_fwhm_arcsec, measured_star_count = measured_image_fwhm_arcsec(image, target)
     except Exception:
@@ -176,6 +178,21 @@ def load_image_with_fwhm_estimate(target: Target, request: ImageRequest) -> tupl
     except Exception:
         recommended_magnitude = None
     return image, measured_fwhm_arcsec, measured_star_count, recommended_magnitude
+
+
+def load_image_with_fwhm_estimate(target: Target, request: ImageRequest) -> tuple[ImageData, float | None, int | None, float | None]:
+    return image_with_fwhm_estimate(fetch_image(target, request), target)
+
+
+def load_observed_with_fwhm_estimate(
+    path: Path, target: Target, solve_wcs: bool, pixel_scale_arcsec: float | None,
+    align_north_up: bool = True,
+) -> tuple[ImageData, float | None, int | None, float | None]:
+    image = load_observed_fits(
+        path, target, solve_wcs=solve_wcs, pixel_scale_arcsec=pixel_scale_arcsec,
+        align_north_up=align_north_up,
+    )
+    return image_with_fwhm_estimate(image, target)
 
 
 class MainWindow(QMainWindow):
@@ -254,7 +271,7 @@ class MainWindow(QMainWindow):
         info_layout.addRow(self.use_coordinates_button)
         layout.addWidget(info_box)
 
-        box = QGroupBox("Image Cutout")
+        box = QGroupBox("Archive Survey Image")
         form = QFormLayout(box)
         self.survey_combo = QComboBox()
         self.survey_combo.addItems(available_surveys())
@@ -269,7 +286,7 @@ class MainWindow(QMainWindow):
         self.pixscale_spin.setSuffix(" arcsec/pix")
         self.pixscale_spin.setValue(0.262)
         self.pixscale_spin.setDecimals(3)
-        self.load_button = QPushButton("Load Image")
+        self.load_button = QPushButton("Load Archive Image")
         self.load_button.clicked.connect(self.load_image)
         self.survey_combo.currentTextChanged.connect(self.update_filter_choices)
         self.update_filter_choices()
@@ -280,6 +297,25 @@ class MainWindow(QMainWindow):
         form.addRow("Pixel scale", self.pixscale_spin)
         form.addRow(self.load_button)
         layout.addWidget(box)
+
+        observed_box = QGroupBox("Observed FITS Image")
+        observed_form = QFormLayout(observed_box)
+        self.observed_pixscale_spin = QDoubleSpinBox()
+        self.observed_pixscale_spin.setRange(0.05, 5.0)
+        self.observed_pixscale_spin.setSuffix(" arcsec/pix")
+        self.observed_pixscale_spin.setValue(0.262)
+        self.observed_pixscale_spin.setDecimals(3)
+        self.solve_observed_wcs_check = QCheckBox("Solve WCS with SExtractor + Astrometry.net")
+        self.align_observed_north_up_check = QCheckBox("Align north up, east left")
+        self.align_observed_north_up_check.setChecked(True)
+        self.load_observed_button = QPushButton("Open Observed FITS...")
+        self.load_observed_button.clicked.connect(self.load_observed_image)
+        observed_form.setVerticalSpacing(6)
+        observed_form.addRow("WCS pixel scale hint", self.observed_pixscale_spin)
+        observed_form.addRow(self.solve_observed_wcs_check)
+        observed_form.addRow(self.align_observed_north_up_check)
+        observed_form.addRow(self.load_observed_button)
+        layout.addWidget(observed_box)
 
         contrast_box = QGroupBox("Contrast")
         contrast_form = QFormLayout(contrast_box)
@@ -348,7 +384,18 @@ class MainWindow(QMainWindow):
         source_box = QGroupBox("Injected SN")
         source_form = QFormLayout(source_box)
         self.inject_check = QCheckBox("Show injected SN")
-        self.inject_check.setChecked(True)
+        self.inject_check.setChecked(False)
+        self.injection_note_edit = QTextEdit()
+        self.injection_note_edit.setPlainText(DEFAULT_INJECTION_NOTE)
+        self.injection_note_edit.setFixedHeight(72)
+        self.injection_note_x_spin = QSpinBox()
+        self.injection_note_x_spin.setRange(2, 98)
+        self.injection_note_x_spin.setSuffix(" %")
+        self.injection_note_x_spin.setValue(2)
+        self.injection_note_y_spin = QSpinBox()
+        self.injection_note_y_spin.setRange(2, 98)
+        self.injection_note_y_spin.setSuffix(" %")
+        self.injection_note_y_spin.setValue(6)
         self.magnitude_spin = QDoubleSpinBox()
         self.magnitude_spin.setRange(8.0, 24.0)
         self.magnitude_spin.setValue(18.0)
@@ -365,6 +412,9 @@ class MainWindow(QMainWindow):
         inset_zoom_layout.addWidget(self.inset_zoom_slider, 1)
         inset_zoom_layout.addWidget(self.inset_zoom_value_label, 0)
         source_form.addRow(self.inject_check)
+        source_form.addRow("Chart note", self.injection_note_edit)
+        source_form.addRow("X from left", self.injection_note_x_spin)
+        source_form.addRow("Y from bottom", self.injection_note_y_spin)
         source_form.addRow("Brightness / mag", self.magnitude_spin)
         source_form.addRow("Inset Zoom-in", inset_zoom_row)
         return source_box
@@ -559,6 +609,8 @@ class MainWindow(QMainWindow):
             self.vmin_spin,
             self.vmax_spin,
             self.inject_check,
+            self.injection_note_x_spin,
+            self.injection_note_y_spin,
             self.auto_contrast_check,
             self.crosshair_check,
             self.slit_check,
@@ -575,6 +627,7 @@ class MainWindow(QMainWindow):
         self.colormap_combo.currentTextChanged.connect(self.update_chart_from_controls)
         self.invert_colormap_check.stateChanged.connect(self.update_chart_from_controls)
         self.annotation_color_combo.currentTextChanged.connect(self.update_chart_from_controls)
+        self.injection_note_edit.textChanged.connect(self.update_chart_from_controls)
         self.observatory_combo.currentTextChanged.connect(self.update_pa_from_mode)
         self.datetime_edit.dateTimeChanged.connect(self.update_pa_from_mode)
         self.update_contrast_label()
@@ -666,10 +719,30 @@ class MainWindow(QMainWindow):
         )
         self._run_worker("Loading image cutout...", load_image_with_fwhm_estimate, self._image_loaded, self.target, request)
 
+    def load_observed_image(self) -> None:
+        if self.target is None:
+            self.show_error("Search or load a target before opening an observed image.")
+            return
+        filename, _ = QFileDialog.getOpenFileName(self, "Open observed FITS image", "", "FITS images (*.fits *.fit *.fts);;All files (*)")
+        if filename:
+            solve_wcs = self.solve_observed_wcs_check.isChecked()
+            scale_hint = self.observed_pixscale_spin.value() if solve_wcs else None
+            self._run_worker(
+                "Solving WCS and loading observed FITS..." if solve_wcs else "Loading observed FITS image...",
+                load_observed_with_fwhm_estimate, self._image_loaded, Path(filename), self.target,
+                solve_wcs, scale_hint, self.align_observed_north_up_check.isChecked(),
+            )
+
     def _image_loaded(self, result: tuple[ImageData, float | None, int | None, float | None]) -> None:
         self.load_button.setEnabled(True)
         image, measured_fwhm_arcsec, measured_star_count, recommended_magnitude = result
         self.image = image
+        if self.injection_note_edit.toPlainText() in (DEFAULT_INJECTION_NOTE, DEFAULT_OBSERVED_INJECTION_NOTE):
+            self.injection_note_edit.blockSignals(True)
+            self.injection_note_edit.setPlainText(
+                DEFAULT_OBSERVED_INJECTION_NOTE if image.survey == "Observed image" else DEFAULT_INJECTION_NOTE
+            )
+            self.injection_note_edit.blockSignals(False)
         if measured_fwhm_arcsec is not None and self._uses_last_auto_value(
             self.fwhm_spin.value(), self._last_auto_psf_fwhm_arcsec, default_value=1.0, tolerance=1.0e-4
         ):
@@ -725,6 +798,9 @@ class MainWindow(QMainWindow):
             psf_model=self.psf_model_combo.currentText(),
             psf_fwhm_arcsec=self.fwhm_spin.value(),
             show_injected_source=self.inject_check.isChecked(),
+            injection_note=self.injection_note_edit.toPlainText(),
+            injection_note_x=self.injection_note_x_spin.value() / 100.0,
+            injection_note_y=self.injection_note_y_spin.value() / 100.0,
             show_crosshair=self.crosshair_check.isChecked(),
             show_slit=self.slit_check.isChecked(),
             show_compass=self.compass_check.isChecked(),

@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct ControlSidebar: View {
     @ObservedObject var vm: PipelineViewModel
@@ -8,6 +9,7 @@ struct ControlSidebar: View {
             VStack(alignment: .leading, spacing: 12) {
                 targetSection
                 archiveImageSection
+                observedImageSection
                 injectedSourceSection
                 contrastSection
                 slitSection
@@ -43,7 +45,7 @@ struct ControlSidebar: View {
 
     private var archiveImageSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(systemName: "photo", title: "Archive Image")
+            SectionHeader(systemName: "photo", title: "Archive Survey Image")
             Picker("Survey", selection: $vm.params.survey) {
                 ForEach(vm.surveys, id: \.self) { Text($0).tag($0) }
             }
@@ -55,7 +57,28 @@ struct ControlSidebar: View {
                 NumericField(title: "Field", unit: "arcmin", value: $vm.params.sizeArcmin, digits: 2)
                 NumericField(title: "Pixel scale", unit: "\"/pix", value: $vm.params.pixelScaleArcsec, digits: 3)
             }
-            ActionButton(title: "Load Image", systemName: "square.and.arrow.down", disabled: vm.isRunning, action: vm.loadImage)
+            ActionButton(title: "Load Archive Image", systemName: "square.and.arrow.down", disabled: vm.isRunning, action: vm.loadImage)
+        }
+        .glassCard()
+    }
+
+    private var observedImageSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(systemName: "folder", title: "Observed FITS Image")
+            NumericField(title: "WCS pixel scale hint", unit: "\"/pix", value: $vm.params.pixelScaleArcsec, digits: 3)
+            LabeledToggle(title: "Solve observed WCS with SExtractor + Astrometry.net", value: $vm.params.solveObservedWCS)
+            LabeledToggle(title: "Align observed image north up, east left", value: $vm.params.alignObservedNorthUp)
+            ActionButton(title: "Open Observed FITS...", systemName: "folder", disabled: vm.isRunning) {
+                let panel = NSOpenPanel()
+                panel.canChooseDirectories = false
+                panel.allowsMultipleSelection = false
+                panel.message = vm.params.solveObservedWCS
+                    ? "Choose a FITS image to solve using the target coordinates and pixel scale hint"
+                    : "Choose a FITS image with celestial WCS"
+                if panel.runModal() == .OK, let path = panel.url?.path {
+                    vm.loadObservedImage(at: path)
+                }
+            }
         }
         .glassCard()
     }
@@ -64,6 +87,26 @@ struct ControlSidebar: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(systemName: "sparkle.magnifyingglass", title: "Injected SN")
             LabeledToggle(title: "Injected SN", value: $vm.params.showInjectedSource)
+            Text("Chart note")
+                .font(AppFont.body(11))
+                .foregroundStyle(Palette.textSecondary)
+            TextEditor(text: $vm.params.injectionNote)
+                .font(AppFont.body(11))
+                .frame(height: 68)
+            HStack {
+                Text("X from left").frame(width: 80, alignment: .leading)
+                Slider(value: $vm.params.injectionNoteX, in: 0.02...0.98)
+                Text("\(Int((vm.params.injectionNoteX * 100).rounded()))%")
+                    .frame(width: 36, alignment: .trailing)
+            }
+            .font(AppFont.body(11))
+            HStack {
+                Text("Y from bottom").frame(width: 80, alignment: .leading)
+                Slider(value: $vm.params.injectionNoteY, in: 0.02...0.98)
+                Text("\(Int((vm.params.injectionNoteY * 100).rounded()))%")
+                    .frame(width: 36, alignment: .trailing)
+            }
+            .font(AppFont.body(11))
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
                 NumericField(title: "Brightness", unit: "mag", value: $vm.params.psfMagnitude, digits: 1)
                 NumericField(title: "FWHM", unit: "\"", value: $vm.params.psfFwhmArcsec, digits: 2)
@@ -86,6 +129,9 @@ struct ControlSidebar: View {
         .onChange(of: vm.params.psfFwhmArcsec) { _, _ in vm.scheduleLiveRender() }
         .onChange(of: vm.params.insetZoomFactor) { _, _ in vm.scheduleLiveRender() }
         .onChange(of: vm.params.showInjectedSource) { _, _ in vm.scheduleLiveRender() }
+        .onChange(of: vm.params.injectionNote) { _, _ in vm.scheduleLiveRender() }
+        .onChange(of: vm.params.injectionNoteX) { _, _ in vm.scheduleLiveRender() }
+        .onChange(of: vm.params.injectionNoteY) { _, _ in vm.scheduleLiveRender() }
     }
 
     private var contrastSection: some View {
@@ -288,7 +334,7 @@ struct ControlSidebar: View {
     private var saveSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(systemName: "square.and.arrow.down", title: "Save")
-            ActionButton(title: "Save PDF (2000 dpi)", systemName: "doc.richtext", disabled: vm.isRunning || !vm.hasLoadedImage, action: vm.exportPDF)
+            ActionButton(title: "Save PDF (600 dpi image)", systemName: "doc.richtext", disabled: vm.isRunning || !vm.hasLoadedImage, action: vm.exportPDF)
             ActionButton(title: "Save JPG (400 dpi)", systemName: "photo", disabled: vm.isRunning || !vm.hasLoadedImage, action: vm.exportJPG)
         }
         .glassCard()

@@ -1,13 +1,15 @@
 import numpy as np
 import pytest
+from PIL import Image
 from astropy import units as u
 from astropy.coordinates import SkyCoord
 from matplotlib.figure import Figure
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.patches import ConnectionPatch
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 
 from findingchart_guiplotter.image_fetchers import centered_tan_wcs
-from findingchart_guiplotter.models import ChartSettings, ImageData, Target
+from findingchart_guiplotter.models import DEFAULT_INJECTION_NOTE, ChartSettings, ImageData, Target
 from findingchart_guiplotter.catalog import CatalogSource
 from findingchart_guiplotter.renderer import (
     INSET_DISPLAY_LINEAR_SCALE,
@@ -21,6 +23,7 @@ from findingchart_guiplotter.renderer import (
     resolve_plot_colormap,
     estimate_catalog_flux_scale,
     image_with_injected_psf,
+    injection_note_text,
     recommended_injected_magnitude,
     injected_reference_mag,
     magnitude_flux_scale,
@@ -38,8 +41,126 @@ from findingchart_guiplotter.renderer import (
     main_scalebar_length_for_field_arcsec,
     marker_unit_vectors,
     world_to_scalar_pixel,
+    draw_chart,
+    export_chart,
 )
 from findingchart_guiplotter.empirical_psf import EmpiricalPSFError, inject_psf, moffat_kernel
+
+
+def test_observed_and_archive_charts_share_typography_and_layout():
+    target = Target("SN", 210.0, 54.0)
+    wcs = centered_tan_wcs(target, nx=101, ny=101, pixscale_arcsec=0.25)
+    yy, xx = np.mgrid[:101, :101]
+    data = 100.0 + 500.0 * np.exp(-((xx - 50) ** 2 + (yy - 50) ** 2) / 16)
+    archive = ImageData(data, wcs, "Legacy Survey", "r", "Single band")
+    observed = ImageData(data, wcs, "Observed image", "acquisition", "Single band", chart_source_label="NOT/ALFOSC")
+
+    def render(image):
+        figure = Figure(figsize=(7, 7), dpi=80)
+        FigureCanvasAgg(figure)
+        ax = figure.add_subplot(111, projection=image.wcs)
+        draw_chart(ax, image, target, ChartSettings())
+        figure.subplots_adjust(left=0.08, right=0.985, bottom=0.08, top=0.94)
+        figure.canvas.draw()
+        return ax, np.asarray(figure.canvas.buffer_rgba()).copy()
+
+    archive_ax, archive_pixels = render(archive)
+    observed_ax, observed_pixels = render(observed)
+
+    assert archive_ax.title.get_fontsize() == observed_ax.title.get_fontsize()
+    assert archive_ax.title.get_fontfamily() == observed_ax.title.get_fontfamily()
+    assert [(text.get_text(), text.get_fontsize(), text.get_fontfamily()) for text in archive_ax.texts] == [
+        (text.get_text(), text.get_fontsize(), text.get_fontfamily()) for text in observed_ax.texts
+    ]
+    assert np.array_equal(archive_pixels[55:], observed_pixels[55:])
+
+
+def test_chart_export_keeps_seven_inch_figure_and_minimum_300_dpi(monkeypatch, tmp_path):
+    target = Target("SN", 210.0, 54.0)
+    image = ImageData(
+        np.ones((51, 51)), centered_tan_wcs(target, 51, 51, 0.25),
+        "Pan-STARRS", "r", "Single band",
+    )
+    original_savefig = Figure.savefig
+    captured = {}
+
+    def savefig(self, *args, **kwargs):
+        captured["figsize"] = tuple(self.get_size_inches())
+        return original_savefig(self, *args, **kwargs)
+
+    monkeypatch.setattr(Figure, "savefig", savefig)
+    path = tmp_path / "chart.png"
+    export_chart(path, image, target, ChartSettings(), dpi=72)
+
+    with Image.open(path) as output:
+        assert output.info["dpi"][0] >= 299.9
+        assert output.info["dpi"][1] >= 299.9
+        assert output.size == (2100, 2100)
+    assert captured["figsize"] == pytest.approx((7.0, 7.0))
+
+
+def test_injected_psf_note_is_boxed_and_conditional():
+    target = Target("SN", 210.0, 54.0)
+    image = ImageData(
+        np.ones((51, 51)), centered_tan_wcs(target, 51, 51, 0.25),
+        "Pan-STARRS", "r", "Single band",
+    )
+
+    def chart(settings):
+        figure = Figure(figsize=(7, 7), dpi=80)
+        FigureCanvasAgg(figure)
+        ax = figure.add_subplot(111, projection=image.wcs)
+        draw_chart(ax, image, target, settings)
+        return ax
+
+    without_injection = chart(ChartSettings())
+    assert not any("injected PSF" in text.get_text() for text in without_injection.texts)
+
+    with_injection = chart(ChartSettings(show_injected_source=True))
+    notes = [text for text in with_injection.texts if "injected PSF" in text.get_text()]
+    assert len(notes) == 1
+    assert "archival image" in notes[0].get_text()
+    assert notes[0].get_bbox_patch() is not None
+    assert notes[0].get_position() == pytest.approx((0.02, 0.06))
+    assert notes[0].get_fontsize() == 9
+    assert notes[0].get_color()[3] == pytest.approx(0.8)
+    assert len(notes[0].get_text().splitlines()) >= 4
+    plain_note = with_injection.text(
+        0.02, 0.4, notes[0].get_text(), fontsize=9, fontfamily=notes[0].get_fontfamily(),
+        linespacing=1.2, bbox={"facecolor": "white", "alpha": 0.85, "pad": 0.4, "boxstyle": "round"},
+    )
+    with_injection.figure.canvas.draw()
+    renderer = with_injection.figure.canvas.get_renderer()
+    wide_box = notes[0].get_bbox_patch().get_window_extent(renderer)
+    plain_box = plain_note.get_bbox_patch().get_window_extent(renderer)
+    assert wide_box.width / plain_box.width == pytest.approx(1.2, rel=0.01)
+    assert with_injection.title.get_fontsize() == pytest.approx(14.4)
+    assert with_injection.coords[0].axislabels.get_size() == pytest.approx(14.4)
+    assert with_injection.coords[0].ticklabels.get_size() == pytest.approx(10.8)
+    assert with_injection.texts[0].get_fontsize() == pytest.approx(12.0)
+
+    moved = chart(ChartSettings(show_injected_source=True, injection_note_x=0.75, injection_note_y=0.85))
+    moved_note = next(text for text in moved.texts if "injected PSF" in text.get_text())
+    assert moved_note.get_position() == pytest.approx((0.75, 0.85))
+    assert (moved_note.get_ha(), moved_note.get_va()) == ("right", "top")
+
+
+def test_injection_note_respects_observed_image_and_custom_text():
+    target = Target("SN", 210.0, 54.0)
+    observed = ImageData(
+        np.ones((51, 51)), centered_tan_wcs(target, 51, 51, 0.25),
+        "Observed image", "acquisition", "Single band",
+    )
+    assert "observed image" in injection_note_text(observed, ChartSettings())
+    assert "archival image" in DEFAULT_INJECTION_NOTE
+    custom = "Injected PSF at SN_2026abc & 50% flux"
+    assert injection_note_text(observed, ChartSettings(injection_note=custom)) == custom
+
+    figure = Figure(figsize=(7, 7), dpi=80)
+    FigureCanvasAgg(figure)
+    ax = figure.add_subplot(111, projection=observed.wcs)
+    draw_chart(ax, observed, target, ChartSettings(show_injected_source=True, injection_note=custom))
+    figure.canvas.draw()
 
 
 def test_centered_wcs_maps_target_to_displayed_pixel_center():
@@ -449,7 +570,7 @@ def test_image_injection_uses_field_flux_scale_when_empirical_psf_is_available(m
         band="r",
         mode="Single band",
     )
-    settings = ChartSettings(psf_magnitude=18.0, psf_model="empirical hybrid")
+    settings = ChartSettings(psf_magnitude=18.0, psf_model="empirical hybrid", show_injected_source=True)
     kernel = moffat_kernel(4.0, size=41)
     captured = {}
 
@@ -482,7 +603,7 @@ def test_rgb_image_injection_uses_selected_empirical_psf_model(monkeypatch):
         band="grz",
         mode="Color composite",
     )
-    settings = ChartSettings(psf_magnitude=18.0, psf_model="gaussian taper")
+    settings = ChartSettings(psf_magnitude=18.0, psf_model="gaussian taper", show_injected_source=True)
     kernel = moffat_kernel(4.0, size=41)
     captured = {}
 
@@ -531,12 +652,12 @@ def test_image_injection_keeps_total_flux_fixed_as_fwhm_changes_in_empirical_mod
     narrow = image_with_injected_psf(
         image,
         target,
-        ChartSettings(psf_magnitude=18.0, psf_model="empirical hybrid", psf_fwhm_arcsec=1.0),
+        ChartSettings(psf_magnitude=18.0, psf_model="empirical hybrid", psf_fwhm_arcsec=1.0, show_injected_source=True),
     )
     broad = image_with_injected_psf(
         image,
         target,
-        ChartSettings(psf_magnitude=18.0, psf_model="empirical hybrid", psf_fwhm_arcsec=3.0),
+        ChartSettings(psf_magnitude=18.0, psf_model="empirical hybrid", psf_fwhm_arcsec=3.0, show_injected_source=True),
     )
     narrow_delta = narrow - image.data
     broad_delta = broad - image.data
@@ -563,12 +684,12 @@ def test_image_injection_keeps_total_flux_fixed_as_fwhm_changes_in_fallback_mode
     narrow = image_with_injected_psf(
         image,
         target,
-        ChartSettings(psf_magnitude=18.0, psf_model="moffat", psf_fwhm_arcsec=1.0),
+        ChartSettings(psf_magnitude=18.0, psf_model="moffat", psf_fwhm_arcsec=1.0, show_injected_source=True),
     )
     broad = image_with_injected_psf(
         image,
         target,
-        ChartSettings(psf_magnitude=18.0, psf_model="moffat", psf_fwhm_arcsec=3.0),
+        ChartSettings(psf_magnitude=18.0, psf_model="moffat", psf_fwhm_arcsec=3.0, show_injected_source=True),
     )
     narrow_delta = narrow - image.data
     broad_delta = broad - image.data

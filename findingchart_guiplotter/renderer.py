@@ -5,6 +5,7 @@ import sys
 import contextlib
 import io
 import shutil
+import textwrap
 import warnings
 from pathlib import Path
 
@@ -15,8 +16,10 @@ from astropy.coordinates import SkyCoord
 from astropy.stats import sigma_clipped_stats
 from astropy.visualization import AsinhStretch, ImageNormalize, LinearStretch, LogStretch, PercentileInterval, SqrtStretch
 from astropy.wcs.utils import proj_plane_pixel_scales
+from matplotlib.colors import to_rgba
 from matplotlib.figure import Figure
 from matplotlib.patches import ConnectionPatch, Polygon, Rectangle
+from matplotlib.text import Text
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from pypalettes import load_cmap
 
@@ -32,7 +35,7 @@ from .empirical_psf import (
     normalize_psf_model,
 )
 from .mpl_compat import ensure_astropy_wcsaxes_compat
-from .models import ChartSettings, ImageData, Target
+from .models import DEFAULT_INJECTION_NOTE, DEFAULT_OBSERVED_INJECTION_NOTE, ChartSettings, ImageData, Target
 
 try:
     import scienceplots  # noqa: F401
@@ -44,6 +47,15 @@ ensure_astropy_wcsaxes_compat()
 warnings.filterwarnings("ignore", message="Tight layout not applied.*", category=UserWarning)
 
 SCIENCE_FONT_FAMILY = "sans-serif"
+CHART_FIGSIZE_INCHES = (7.0, 7.0)
+CHART_MIN_DPI = 300
+CHART_EXPORT_DPI = 400
+CHART_LAYOUT = {"left": 0.08, "right": 0.985, "bottom": 0.08, "top": 0.94}
+CHART_TEXT_SCALE = 1.2
+CHART_AXIS_TICK_FONTSIZE_PT = 9 * CHART_TEXT_SCALE
+CHART_AXIS_LABEL_FONTSIZE_PT = 12 * CHART_TEXT_SCALE
+CHART_TITLE_FONTSIZE_PT = 12 * CHART_TEXT_SCALE
+CHART_NOTE_FONTSIZE_PT = 9
 # SCIENCE_FONT_FAMILY = "DejaVu Sans"
 # SCIENCE_FONT_FAMILY = "cursive"
 TEXT_COLOR = 'xkcd:dark'
@@ -94,15 +106,20 @@ def apply_project_style() -> None:
             
             "pdf.fonttype": 42,
             "ps.fonttype": 42,
-            "axes.labelsize": 10,
-            "axes.titlesize": 11,
-            "xtick.labelsize": 8,
-            "ytick.labelsize": 8,
-            "legend.fontsize": 8,
+            "font.size": 18 * CHART_TEXT_SCALE,
+            "axes.labelsize": 10 * CHART_TEXT_SCALE,
+            "axes.titlesize": 11 * CHART_TEXT_SCALE,
+            "xtick.labelsize": 8 * CHART_TEXT_SCALE,
+            "ytick.labelsize": 8 * CHART_TEXT_SCALE,
+            "legend.fontsize": 8 * CHART_TEXT_SCALE,
         }
     )
 
 apply_project_style()
+
+
+def apply_chart_layout(figure: Figure) -> None:
+    figure.subplots_adjust(**CHART_LAYOUT)
 
 
 def pixel_scale_arcsec(image: ImageData) -> float:
@@ -428,15 +445,16 @@ def draw_chart(ax, image: ImageData, target: Target, settings: ChartSettings) ->
     ax.set_ylim(extent[2], extent[3])
     ax.set_aspect("equal", adjustable="box")
     ax.coords.grid(color="white", alpha=0.18, linestyle=":", linewidth=0.7)
-    ax.coords[0].set_axislabel("RA", fontsize=12)
-    ax.coords[1].set_axislabel("Dec", fontsize=12)
-    ax.coords[0].set_ticklabel(size=9)
-    ax.coords[1].set_ticklabel(size=9)
+    ax.coords[0].set_axislabel("RA", fontsize=CHART_AXIS_LABEL_FONTSIZE_PT)
+    ax.coords[1].set_axislabel("Dec", fontsize=CHART_AXIS_LABEL_FONTSIZE_PT)
+    ax.coords[0].set_ticklabel(size=CHART_AXIS_TICK_FONTSIZE_PT)
+    ax.coords[1].set_ticklabel(size=CHART_AXIS_TICK_FONTSIZE_PT)
     ax._finding_chart_pixel_offset = (0.0, 0.0)
 
     target_coord = SkyCoord(target.ra_deg * u.deg, target.dec_deg * u.deg)
     x, y = world_to_scalar_pixel(image, target_coord)
     draw_metadata_box(ax, image, target, settings)
+    draw_injection_note(ax, image, settings)
     draw_inset(ax, image, data, target, settings, norm)
     if settings.show_crosshair:
         draw_sn_marker(ax, image, target, settings, x, y)
@@ -454,7 +472,7 @@ def draw_chart(ax, image: ImageData, target: Target, settings: ChartSettings) ->
         draw_compass(ax, image, settings)
     draw_scale_ruler(ax, image, settings, main_scalebar_length_arcsec(image))
     draw_catalog_sources(ax, image, target, settings)
-    ax.set_title(chart_title(image, target), fontsize=12, fontfamily=SCIENCE_FONT_FAMILY, pad=12)
+    ax.set_title(chart_title(image, target), fontsize=CHART_TITLE_FONTSIZE_PT, fontfamily=SCIENCE_FONT_FAMILY, pad=12)
 
 
 def contrast_limits(data: np.ndarray, settings: ChartSettings) -> tuple[float, float]:
@@ -578,6 +596,8 @@ def chart_title(image: ImageData, target: Target) -> str:
 
 
 def survey_filter_label(image: ImageData) -> str:
+    if image.chart_source_label:
+        return image.chart_source_label
     band = image.band.replace(" JPEG", "").strip()
     survey_prefixes = {
         "DSS2": "DSS2 ",
@@ -618,12 +638,60 @@ def draw_metadata_box(ax, image: ImageData, target: Target, settings: ChartSetti
         ha="left",
         va="top",
         color="xkcd:red",
-        fontsize=10,
+        fontsize=10 * CHART_TEXT_SCALE,
         fontfamily=SCIENCE_FONT_FAMILY,
         linespacing=1.2,
         bbox={"facecolor": "xkcd:white", "alpha": 0.85, "edgecolor": "xkcd:dark", "linewidth": 0.5, "pad": 0.4, "boxstyle":'round',
 },
     )
+
+
+def injection_note_text(image: ImageData, settings: ChartSettings) -> str:
+    note = settings.injection_note.strip() or DEFAULT_INJECTION_NOTE
+    if note == DEFAULT_INJECTION_NOTE and image.survey == "Observed image":
+        return DEFAULT_OBSERVED_INJECTION_NOTE
+    return note
+
+
+def _latex_safe_note(text: str) -> str:
+    if not plt.rcParams["text.usetex"]:
+        return text
+    replacements = {
+        "\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$",
+        "#": r"\#", "_": r"\_", "{": r"\{", "}": r"\}",
+        "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
+    }
+    return "".join(replacements.get(char, char) for char in text)
+
+
+class _WiderChartNote(Text):
+    def update_bbox_position_size(self, renderer) -> None:
+        super().update_bbox_position_size(renderer)
+        patch = self.get_bbox_patch()
+        if patch is None:
+            return
+        x, y, width, height = patch.get_bbox().bounds
+        extra_width = patch.get_window_extent(renderer).width * 0.2
+        patch.set_bounds(x - extra_width if self.get_ha() == "right" else x, y, width + extra_width, height)
+
+
+def draw_injection_note(ax, image: ImageData, settings: ChartSettings) -> None:
+    if not settings.show_injected_source:
+        return
+    note = injection_note_text(image, settings)
+    lines = [wrapped for line in note.splitlines() for wrapped in (textwrap.wrap(line, width=24) or [""])]
+    x = float(np.clip(settings.injection_note_x, 0.02, 0.98))
+    y = float(np.clip(settings.injection_note_y, 0.02, 0.98))
+    artist = _WiderChartNote(
+        x, y, _latex_safe_note("\n".join(lines)),
+        transform=ax.transAxes, ha="right" if x > 0.5 else "left",
+        va="top" if y > 0.5 else "bottom", color=to_rgba(TEXT_COLOR, alpha=0.8),
+        fontsize=CHART_NOTE_FONTSIZE_PT, fontfamily=SCIENCE_FONT_FAMILY,
+        linespacing=1.2, zorder=1000,
+        bbox={"facecolor": "xkcd:white", "alpha": 0.85, "edgecolor": TEXT_COLOR,
+              "linewidth": 0.5, "pad": 0.4, "boxstyle": "round"},
+    )
+    ax.add_artist(artist)
 
 
 def slit_instruction_text(settings: ChartSettings) -> str:
@@ -834,7 +902,7 @@ def draw_inset_scalebar(inset, settings: ChartSettings, scale: float, shape: tup
         color=annotation_color,
         ha="center",
         va="bottom",
-        fontsize=10,
+        fontsize=10 * CHART_TEXT_SCALE,
         # bbox={"facecolor": "black", "alpha": 0.4, "edgecolor": "none", "pad": 1.0},
     )
 
@@ -872,7 +940,7 @@ def draw_inset_sn_label(inset, settings: ChartSettings, label: str, x: float, y:
         ha="center",
         va="top",
         color=sn_label_color,
-        fontsize=9,
+        fontsize=9 * CHART_TEXT_SCALE,
         fontfamily=SCIENCE_FONT_FAMILY,
         weight="bold",
         arrowprops={
@@ -968,14 +1036,14 @@ def draw_compass(ax, image: ImageData, settings: ChartSettings) -> None:
     ax.plot(base_x, base_y, color=annotation_color, marker='o', ms=5)
     ax.annotate("", xy=(north_x, north_y), xytext=(base_x, base_y), arrowprops={"arrowstyle": "->", "color": annotation_color, "lw": 0.9})
     ax.annotate("", xy=(east_x, east_y), xytext=(base_x, base_y), arrowprops={"arrowstyle": "->", "color": annotation_color, "lw": 0.9})
-    ax.text(north_x, north_y, "N", color=annotation_color, fontsize=10, weight="bold", ha="center", va="bottom")
+    ax.text(north_x, north_y, "N", color=annotation_color, fontsize=10 * CHART_TEXT_SCALE, weight="bold", ha="center", va="bottom")
     ax.annotate(
         "E",
         xy=(east_x, east_y),
         xytext=(-2, 0),
         textcoords="offset points",
         color=annotation_color,
-        fontsize=10,
+        fontsize=10 * CHART_TEXT_SCALE,
         weight="bold",
         ha="right",
         va="center",
@@ -1001,7 +1069,7 @@ def draw_scale_ruler(ax, image: ImageData, settings: ChartSettings, length_arcse
         center_y + 2.5 * tick,
         arcsec_label(length_arcsec),
         color=annotation_color,
-        fontsize=12,
+        fontsize=12 * CHART_TEXT_SCALE,
         weight="bold",
         ha="center",
         va="bottom",
@@ -1081,7 +1149,7 @@ def draw_catalog_marker(
             xytext=(5, 5),
             textcoords="offset points",
             color="royalblue",
-            fontsize=7,
+            fontsize=7 * CHART_TEXT_SCALE,
             ha="left",
             va="bottom",
             zorder=31,
@@ -1109,10 +1177,11 @@ def catalog_short_label(source) -> str:
     return getattr(source, "label", "catalog source")
 
 
-def export_chart(path: Path, image: ImageData, target: Target, settings: ChartSettings, dpi: int = 400) -> None:
+def export_chart(path: Path, image: ImageData, target: Target, settings: ChartSettings, dpi: int = CHART_EXPORT_DPI) -> None:
     apply_project_style()
-    fig = Figure(figsize=(7, 7))
+    dpi = max(int(dpi), CHART_MIN_DPI)
+    fig = Figure(figsize=CHART_FIGSIZE_INCHES, dpi=dpi)
     ax = fig.add_subplot(111, projection=image.wcs)
     draw_chart(ax, image, target, settings)
-    fig.subplots_adjust(left=0.08, right=0.985, bottom=0.08, top=0.94)
-    fig.savefig(path, dpi=dpi)
+    apply_chart_layout(fig)
+    fig.savefig(path, dpi=dpi, bbox_inches=fig.bbox_inches)

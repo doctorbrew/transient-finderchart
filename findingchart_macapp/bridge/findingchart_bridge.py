@@ -197,18 +197,21 @@ def _save_chart_with_marker_payload(output_path: Path, image, target, settings, 
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
-    from findingchart_guiplotter.renderer import apply_project_style, draw_chart
+    from findingchart_guiplotter.renderer import (
+        CHART_FIGSIZE_INCHES, CHART_MIN_DPI, apply_chart_layout, apply_project_style, draw_chart,
+    )
 
     apply_project_style()
-    fig = Figure(figsize=(7, 7), dpi=dpi)
+    dpi = max(int(dpi), CHART_MIN_DPI)
+    fig = Figure(figsize=CHART_FIGSIZE_INCHES, dpi=dpi)
     FigureCanvasAgg(fig)
     ax = fig.add_subplot(111, projection=image.wcs)
     draw_chart(ax, image, target, settings)
-    fig.subplots_adjust(left=0.12, right=0.96, bottom=0.14, top=0.90)
+    apply_chart_layout(fig)
     fig.canvas.draw()
     width, height = fig.canvas.get_width_height()
     payloads = _source_payloads_with_markers(catalog_sources, target, image, ax, float(width), float(height))
-    fig.savefig(output_path, dpi=dpi)
+    fig.savefig(output_path, dpi=dpi, bbox_inches=fig.bbox_inches)
     return payloads, int(width), int(height)
 
 
@@ -251,8 +254,8 @@ def _image_request(payload: dict[str, Any]):
 
 
 def _load_image(payload: dict[str, Any], repo_dir: Path) -> dict[str, Any]:
-    from findingchart_guiplotter.image_fetchers import fetch_image
-    from findingchart_guiplotter.models import ChartSettings
+    from findingchart_guiplotter.image_fetchers import fetch_image, load_observed_fits
+    from findingchart_guiplotter.models import ChartSettings, ImageRequest
     from findingchart_guiplotter.renderer import (
         contrast_limits,
         measured_image_fwhm_arcsec,
@@ -262,7 +265,23 @@ def _load_image(payload: dict[str, Any], repo_dir: Path) -> dict[str, Any]:
 
     target = _parse_target(payload)
     request = _image_request(payload)
-    image = fetch_image(target, request)
+    observed_path = str(payload.get("observedImagePath") or "").strip()
+    image = (
+        load_observed_fits(
+            Path(observed_path), target,
+            solve_wcs=bool(payload.get("solveObservedWCS", False)),
+            pixel_scale_arcsec=request.pixel_scale_arcsec if payload.get("solveObservedWCS", False) else None,
+            align_north_up=bool(payload.get("alignObservedNorthUp", True)),
+        )
+        if observed_path else fetch_image(target, request)
+    )
+    if observed_path:
+        from findingchart_guiplotter.renderer import image_fov_arcsec
+        request = ImageRequest(
+            survey="Observed image", mode="Single band", band=image.band,
+            size_arcmin=image_fov_arcsec(image) / 60.0,
+            pixel_scale_arcsec=pixel_scale_arcsec(image),
+        )
     guide_settings = ChartSettings(
         auto_contrast=True,
         contrast_percentile=float(payload.get("contrastPercentile") or 99.3),
@@ -325,7 +344,7 @@ def _load_image(payload: dict[str, Any], repo_dir: Path) -> dict[str, Any]:
 def _load_image_cache(payload: dict[str, Any]) -> dict[str, Any]:
     cache = str(payload.get("imageCachePath") or "").strip()
     if not cache:
-        raise RuntimeError("Load an archive image before rendering.")
+        raise RuntimeError("Load an image before rendering.")
     with Path(cache).open("rb") as handle:
         return pickle.load(handle)
 
@@ -373,7 +392,10 @@ def _settings(payload: dict[str, Any], target, catalog_sources: list[Any]):
         psf_magnitude=float(payload.get("psfMagnitude", 18.0)),
         psf_model=str(payload.get("psfModel") or "moffat"),
         psf_fwhm_arcsec=float(payload.get("psfFwhmArcsec", 1.0)),
-        show_injected_source=bool(payload.get("showInjectedSource", True)),
+        show_injected_source=bool(payload.get("showInjectedSource", False)),
+        injection_note=str(payload.get("injectionNote") or ""),
+        injection_note_x=float(payload.get("injectionNoteX", 0.02)),
+        injection_note_y=float(payload.get("injectionNoteY", 0.06)),
         show_crosshair=bool(payload.get("showCrosshair", True)),
         show_slit=bool(payload.get("showSlit", False)),
         show_compass=bool(payload.get("showCompass", True)),
@@ -393,8 +415,10 @@ def _settings(payload: dict[str, Any], target, catalog_sources: list[Any]):
     )
 
 
-def _render(payload: dict[str, Any], repo_dir: Path, output_dir: Path | None, export_format: str = "png", dpi: int = 140) -> dict[str, Any]:
-    from findingchart_guiplotter.renderer import pixel_scale_arcsec
+def _render(payload: dict[str, Any], repo_dir: Path, output_dir: Path | None, export_format: str = "png", dpi: int | None = None) -> dict[str, Any]:
+    from findingchart_guiplotter.renderer import CHART_MIN_DPI, pixel_scale_arcsec
+
+    dpi = CHART_MIN_DPI if dpi is None else max(int(dpi), CHART_MIN_DPI)
 
     cached = _load_image_cache(payload)
     target = _target_with_current_label(cached["target"], payload)
@@ -490,7 +514,7 @@ def main() -> int:
             elif action == "queryCatalog":
                 result = _query_catalog(payload, repo_dir)
             elif action == "exportPDF":
-                result = _render(payload, repo_dir, output_dir, export_format="pdf", dpi=2000)
+                result = _render(payload, repo_dir, output_dir, export_format="pdf", dpi=600)
                 result["message"] = f"Saved PDF at {result['imagePath']}"
             elif action == "exportJPG":
                 result = _render(payload, repo_dir, output_dir, export_format="jpg", dpi=400)

@@ -1,6 +1,9 @@
 import Foundation
 
 struct PipelineParams: Codable, Equatable {
+    static let defaultArchiveInjectionNote = "The SN shown is an injected PSF at the source location for illustration on this archival image."
+    static let defaultObservedInjectionNote = "The SN shown is an injected PSF at the source location for illustration on this observed image."
+
     var action: String = "render"
     var queryName: String = "2023ixf"
     var resolveTNS: Bool = true
@@ -13,12 +16,18 @@ struct PipelineParams: Codable, Equatable {
     var band: String = "r"
     var sizeArcmin: Double = 3.0
     var pixelScaleArcsec: Double = 0.262
+    var observedImagePath: String = ""
+    var solveObservedWCS: Bool = false
+    var alignObservedNorthUp: Bool = true
 
     var psfMagnitude: Double = 18.0
     var psfModel: String = "moffat"
     var psfFwhmArcsec: Double = 1.0
     var insetZoomFactor: Double = 6.0
-    var showInjectedSource: Bool = true
+    var showInjectedSource: Bool = false
+    var injectionNote: String = Self.defaultArchiveInjectionNote
+    var injectionNoteX: Double = 0.02
+    var injectionNoteY: Double = 0.06
     var showCrosshair: Bool = true
     var showSlit: Bool = false
     var showCompass: Bool = true

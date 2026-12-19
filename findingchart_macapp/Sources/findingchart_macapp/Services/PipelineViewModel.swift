@@ -71,14 +71,29 @@ final class PipelineViewModel: ObservableObject {
     }
 
     func loadImage() {
+        params.observedImagePath = ""
+        loadSelectedImage()
+    }
+
+    func loadObservedImage(at path: String) {
+        params.observedImagePath = path
+        loadSelectedImage()
+    }
+
+    private func loadSelectedImage() {
         params.catalogCachePath = ""
         params.selectedCatalogSourceID = ""
         catalogSources = []
         selectedCatalogDetail = ""
-        runBridge(action: "loadImage", statusText: "Loading archive image...") { output in
+        runBridge(action: "loadImage", statusText: "Loading image...") { output in
             let previousMeasuredFwhm = self.result?.measuredFwhmArcsec
             let previousRecommendedMagnitude = self.result?.recommendedPsfMagnitude
             self.applyTarget(output.target)
+            if [PipelineParams.defaultArchiveInjectionNote, PipelineParams.defaultObservedInjectionNote].contains(self.params.injectionNote) {
+                self.params.injectionNote = output.survey == "Observed image"
+                    ? PipelineParams.defaultObservedInjectionNote
+                    : PipelineParams.defaultArchiveInjectionNote
+            }
             if let cache = output.imageCachePath {
                 self.params.imageCachePath = cache
             }
@@ -97,14 +112,14 @@ final class PipelineViewModel: ObservableObject {
                 self.params.vmax = vmax
             }
             self.result = output
-            self.status = output.message ?? "Archive image loaded."
+            self.status = output.message ?? "Image loaded."
             self.scheduleLiveRender()
         }
     }
 
     func queryCatalog() {
         guard hasLoadedImage else {
-            errorText = "Load an archive image before querying catalogs."
+            errorText = "Load an image before querying catalogs."
             status = "Catalog query skipped."
             return
         }
