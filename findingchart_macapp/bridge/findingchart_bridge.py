@@ -393,6 +393,7 @@ def _settings(payload: dict[str, Any], target, catalog_sources: list[Any]):
         psf_model=str(payload.get("psfModel") or "moffat"),
         psf_fwhm_arcsec=float(payload.get("psfFwhmArcsec", 1.0)),
         show_injected_source=bool(payload.get("showInjectedSource", False)),
+        show_chart_note=bool(payload.get("showChartNote", True)),
         injection_note=str(payload.get("injectionNote") or ""),
         injection_note_x=float(payload.get("injectionNoteX", 0.02)),
         injection_note_y=float(payload.get("injectionNoteY", 0.06)),

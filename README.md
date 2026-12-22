@@ -15,10 +15,10 @@ The chart design is inspired by Sean Brennan's [`Astro-Sean/finder_chart`](https
 
 - **Images:** Pan-STARRS, Legacy Survey, DSS2, and 2MASS cutouts with survey filters and supported color composites, plus local observed FITS images. Images without WCS can be solved locally when SExtractor, Astrometry.net, and index files are installed.
 - **Charts:** WCS-aware inset, slit PA, parallactic angle, compass, scale bar, crosshair, contrast controls, and color maps.
-- **Fake source:** automatic FWHM estimation plus Moffat and empirical PSF models with adjustable brightness. Charts with injection show an editable, positionable note explaining that the SN is an injected PSF at the source location for illustration; the default wording identifies archival or observed images correctly.
+- **Fake source:** automatic FWHM estimation plus Moffat and empirical PSF models with adjustable brightness. Injected charts show an editable, positionable note by default explaining that the SN is an injected PSF at the source location for illustration; the Chart Note checkbox can hide it. The default wording identifies archival or observed images correctly.
 - **Catalogs:** Gaia DR3 and Pan-STARRS DR2 overlays with magnitude/distance cuts and selectable markers.
 - **Blind offsets:** delta RA/Dec, PA east of north, magnitude, and available Gaia parallax and proper motion.
-- **Export:** PNG, JPEG, and PDF use the same 7 × 7 inch chart layout and font sizes. Chart text is 20% larger than the earlier layout, except for the injected PSF note. Saved raster charts are at least 300 DPI; standard exports use 400 DPI, and the macOS app also provides high-DPI presets.
+- **Export:** PNG, JPEG, and PDF use the same 7 × 7 inch chart layout and font sizes. Chart text, including the three annotation boxes, is 20% smaller than the previous layout. Saved raster charts are at least 300 DPI; standard exports use 400 DPI, and the macOS app also provides high-DPI presets.
 
 ## Quick start
 

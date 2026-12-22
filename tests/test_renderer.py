@@ -117,16 +117,19 @@ def test_injected_psf_note_is_boxed_and_conditional():
     assert not any("injected PSF" in text.get_text() for text in without_injection.texts)
 
     with_injection = chart(ChartSettings(show_injected_source=True))
+    without_note = chart(ChartSettings(show_injected_source=True, show_chart_note=False))
+    assert not any("injected PSF" in text.get_text() for text in without_note.texts)
+    assert np.array_equal(with_injection.images[0].get_array(), without_note.images[0].get_array())
     notes = [text for text in with_injection.texts if "injected PSF" in text.get_text()]
     assert len(notes) == 1
     assert "archival image" in notes[0].get_text()
     assert notes[0].get_bbox_patch() is not None
     assert notes[0].get_position() == pytest.approx((0.02, 0.06))
-    assert notes[0].get_fontsize() == 9
+    assert notes[0].get_fontsize() == pytest.approx(7.2)
     assert notes[0].get_color()[3] == pytest.approx(0.8)
     assert len(notes[0].get_text().splitlines()) >= 4
     plain_note = with_injection.text(
-        0.02, 0.4, notes[0].get_text(), fontsize=9, fontfamily=notes[0].get_fontfamily(),
+        0.02, 0.4, notes[0].get_text(), fontsize=7.2, fontfamily=notes[0].get_fontfamily(),
         linespacing=1.2, bbox={"facecolor": "white", "alpha": 0.85, "pad": 0.4, "boxstyle": "round"},
     )
     with_injection.figure.canvas.draw()
@@ -134,10 +137,10 @@ def test_injected_psf_note_is_boxed_and_conditional():
     wide_box = notes[0].get_bbox_patch().get_window_extent(renderer)
     plain_box = plain_note.get_bbox_patch().get_window_extent(renderer)
     assert wide_box.width / plain_box.width == pytest.approx(1.2, rel=0.01)
-    assert with_injection.title.get_fontsize() == pytest.approx(14.4)
-    assert with_injection.coords[0].axislabels.get_size() == pytest.approx(14.4)
-    assert with_injection.coords[0].ticklabels.get_size() == pytest.approx(10.8)
-    assert with_injection.texts[0].get_fontsize() == pytest.approx(12.0)
+    assert with_injection.title.get_fontsize() == pytest.approx(11.52)
+    assert with_injection.coords[0].axislabels.get_size() == pytest.approx(11.52)
+    assert with_injection.coords[0].ticklabels.get_size() == pytest.approx(8.64)
+    assert with_injection.texts[0].get_fontsize() == pytest.approx(9.6)
 
     moved = chart(ChartSettings(show_injected_source=True, injection_note_x=0.75, injection_note_y=0.85))
     moved_note = next(text for text in moved.texts if "injected PSF" in text.get_text())

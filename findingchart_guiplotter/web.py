@@ -145,6 +145,7 @@ def render_from_payload(payload: dict) -> str:
         psf_model=str(payload.get("psf_model") or "moffat"),
         show_slit=payload_bool(payload, "show_slit", False),
         show_injected_source=payload_bool(payload, "show_injected_source", False),
+        show_chart_note=payload_bool(payload, "show_chart_note", True),
         injection_note=str(payload.get("injection_note") or DEFAULT_INJECTION_NOTE),
         injection_note_x=float(payload.get("injection_note_x_percent", 2)) / 100.0,
         injection_note_y=float(payload.get("injection_note_y_percent", 6)) / 100.0,
@@ -263,6 +264,7 @@ INDEX_HTML = """<!doctype html>
           <label>Catalog <select name="catalog"><option>None</option><option>Gaia DR3</option><option>Pan-STARRS DR2</option><option>Gaia DR3 + Pan-STARRS DR2</option></select></label>
           <label>Catalog max distance <input name="catalog_max_distance_arcsec" value="10.0"></label>
           <label class="check"><input type="checkbox" name="show_injected_source"> Inject SN</label>
+          <label class="check"><input type="checkbox" name="show_chart_note" checked> Show chart note</label>
           <label>Chart note <textarea name="injection_note" rows="3">The SN shown is an injected PSF at the source location for illustration on this archival image.</textarea></label>
           <div class="row">
             <label>X from left (%) <input name="injection_note_x_percent" type="number" min="2" max="98" value="2"></label>
@@ -313,7 +315,7 @@ INDEX_HTML = """<!doctype html>
       event.preventDefault();
       const data = Object.fromEntries(new FormData(form).entries());
       delete data.observed_fits_file;
-      for (const name of ["solve_observed_wcs", "align_observed_north_up", "show_injected_source", "show_crosshair", "show_compass", "show_slit"]) {
+      for (const name of ["solve_observed_wcs", "align_observed_north_up", "show_injected_source", "show_chart_note", "show_crosshair", "show_compass", "show_slit"]) {
         data[name] = form.elements[name].checked;
       }
       button.disabled = true;

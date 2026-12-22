@@ -26,6 +26,7 @@ from .qt_compat import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSlider,
     QSpinBox,
     QTabWidget,
@@ -385,17 +386,6 @@ class MainWindow(QMainWindow):
         source_form = QFormLayout(source_box)
         self.inject_check = QCheckBox("Show injected SN")
         self.inject_check.setChecked(False)
-        self.injection_note_edit = QTextEdit()
-        self.injection_note_edit.setPlainText(DEFAULT_INJECTION_NOTE)
-        self.injection_note_edit.setFixedHeight(72)
-        self.injection_note_x_spin = QSpinBox()
-        self.injection_note_x_spin.setRange(2, 98)
-        self.injection_note_x_spin.setSuffix(" %")
-        self.injection_note_x_spin.setValue(2)
-        self.injection_note_y_spin = QSpinBox()
-        self.injection_note_y_spin.setRange(2, 98)
-        self.injection_note_y_spin.setSuffix(" %")
-        self.injection_note_y_spin.setValue(6)
         self.magnitude_spin = QDoubleSpinBox()
         self.magnitude_spin.setRange(8.0, 24.0)
         self.magnitude_spin.setValue(18.0)
@@ -412,12 +402,31 @@ class MainWindow(QMainWindow):
         inset_zoom_layout.addWidget(self.inset_zoom_slider, 1)
         inset_zoom_layout.addWidget(self.inset_zoom_value_label, 0)
         source_form.addRow(self.inject_check)
-        source_form.addRow("Chart note", self.injection_note_edit)
-        source_form.addRow("X from left", self.injection_note_x_spin)
-        source_form.addRow("Y from bottom", self.injection_note_y_spin)
         source_form.addRow("Brightness / mag", self.magnitude_spin)
         source_form.addRow("Inset Zoom-in", inset_zoom_row)
         return source_box
+
+    def _build_chart_note_box(self) -> QGroupBox:
+        note_box = QGroupBox("Chart Note")
+        note_form = QFormLayout(note_box)
+        self.show_chart_note_check = QCheckBox("Show chart note")
+        self.show_chart_note_check.setChecked(True)
+        self.injection_note_edit = QTextEdit()
+        self.injection_note_edit.setPlainText(DEFAULT_INJECTION_NOTE)
+        self.injection_note_edit.setFixedHeight(72)
+        self.injection_note_x_spin = QSpinBox()
+        self.injection_note_x_spin.setRange(2, 98)
+        self.injection_note_x_spin.setSuffix(" %")
+        self.injection_note_x_spin.setValue(2)
+        self.injection_note_y_spin = QSpinBox()
+        self.injection_note_y_spin.setRange(2, 98)
+        self.injection_note_y_spin.setSuffix(" %")
+        self.injection_note_y_spin.setValue(6)
+        note_form.addRow(self.show_chart_note_check)
+        note_form.addRow(self.injection_note_edit)
+        note_form.addRow("X from left", self.injection_note_x_spin)
+        note_form.addRow("Y from bottom", self.injection_note_y_spin)
+        return note_box
 
     def _build_psf_tab(self) -> QWidget:
         page = QWidget()
@@ -489,8 +498,10 @@ class MainWindow(QMainWindow):
         return page
 
     def _build_chart_catalog_tab(self) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
+        page = QScrollArea()
+        page.setWidgetResizable(True)
+        content = QWidget()
+        layout = QVBoxLayout(content)
 
         obs_box = QGroupBox("Observation")
         obs_form = QFormLayout(obs_box)
@@ -501,7 +512,7 @@ class MainWindow(QMainWindow):
         self.datetime_edit.setDateTime(QDateTime.currentDateTimeUtc())
         self.datetime_edit.setCalendarPopup(True)
         self.datetime_edit.setDisplayFormat("yyyy-MM-dd HH:mm:ss 'UTC'")
-        self.parallactic_button = QPushButton("Set PA to parallactic at selected UTC time")
+        self.parallactic_button = QPushButton("Set PA to Parallactic at selected time")
         self.parallactic_button.clicked.connect(self.set_pa_to_parallactic)
         obs_form.addRow("Observatory", self.observatory_combo)
         obs_form.addRow("Date/time (UTC)", self.datetime_edit)
@@ -547,6 +558,7 @@ class MainWindow(QMainWindow):
         grid.addWidget(self.crosshair_check, 0, 0)
         grid.addWidget(self.compass_check, 0, 1)
         layout.addWidget(overlay_box)
+        layout.addWidget(self._build_chart_note_box())
 
         catalog_box = QGroupBox("Catalog")
         catalog_layout = QVBoxLayout(catalog_box)
@@ -609,6 +621,7 @@ class MainWindow(QMainWindow):
             self.vmin_spin,
             self.vmax_spin,
             self.inject_check,
+            self.show_chart_note_check,
             self.injection_note_x_spin,
             self.injection_note_y_spin,
             self.auto_contrast_check,
@@ -632,6 +645,7 @@ class MainWindow(QMainWindow):
         self.datetime_edit.dateTimeChanged.connect(self.update_pa_from_mode)
         self.update_contrast_label()
         self.update_inset_zoom_label()
+        page.setWidget(content)
         return page
 
     def _run_worker(self, label: str, function, success_callback, *args) -> None:
@@ -798,6 +812,7 @@ class MainWindow(QMainWindow):
             psf_model=self.psf_model_combo.currentText(),
             psf_fwhm_arcsec=self.fwhm_spin.value(),
             show_injected_source=self.inject_check.isChecked(),
+            show_chart_note=self.show_chart_note_check.isChecked(),
             injection_note=self.injection_note_edit.toPlainText(),
             injection_note_x=self.injection_note_x_spin.value() / 100.0,
             injection_note_y=self.injection_note_y_spin.value() / 100.0,

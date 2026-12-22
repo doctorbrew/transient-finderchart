@@ -25,6 +25,7 @@ struct PipelineParams: Codable, Equatable {
     var psfFwhmArcsec: Double = 1.0
     var insetZoomFactor: Double = 6.0
     var showInjectedSource: Bool = false
+    var showChartNote: Bool = true
     var injectionNote: String = Self.defaultArchiveInjectionNote
     var injectionNoteX: Double = 0.02
     var injectionNoteY: Double = 0.06

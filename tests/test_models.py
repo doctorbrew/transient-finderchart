@@ -15,3 +15,4 @@ def test_target_label_omits_duplicate_alias():
 
 def test_chart_starts_without_a_fake_source():
     assert ChartSettings().show_injected_source is False
+    assert ChartSettings().show_chart_note is True

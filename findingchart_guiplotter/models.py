@@ -71,6 +71,7 @@ class ChartSettings:
     psf_model: str = "moffat"
     psf_fwhm_arcsec: float = 1.0
     show_injected_source: bool = False
+    show_chart_note: bool = True
     injection_note: str = DEFAULT_INJECTION_NOTE
     injection_note_x: float = 0.02
     injection_note_y: float = 0.06

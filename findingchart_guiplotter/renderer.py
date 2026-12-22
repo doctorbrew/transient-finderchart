@@ -51,11 +51,11 @@ CHART_FIGSIZE_INCHES = (7.0, 7.0)
 CHART_MIN_DPI = 300
 CHART_EXPORT_DPI = 400
 CHART_LAYOUT = {"left": 0.08, "right": 0.985, "bottom": 0.08, "top": 0.94}
-CHART_TEXT_SCALE = 1.2
+CHART_TEXT_SCALE = 0.96
 CHART_AXIS_TICK_FONTSIZE_PT = 9 * CHART_TEXT_SCALE
 CHART_AXIS_LABEL_FONTSIZE_PT = 12 * CHART_TEXT_SCALE
 CHART_TITLE_FONTSIZE_PT = 12 * CHART_TEXT_SCALE
-CHART_NOTE_FONTSIZE_PT = 9
+CHART_NOTE_FONTSIZE_PT = 7.2
 # SCIENCE_FONT_FAMILY = "DejaVu Sans"
 # SCIENCE_FONT_FAMILY = "cursive"
 TEXT_COLOR = 'xkcd:dark'
@@ -676,7 +676,7 @@ class _WiderChartNote(Text):
 
 
 def draw_injection_note(ax, image: ImageData, settings: ChartSettings) -> None:
-    if not settings.show_injected_source:
+    if not settings.show_injected_source or not settings.show_chart_note:
         return
     note = injection_note_text(image, settings)
     lines = [wrapped for line in note.splitlines() for wrapped in (textwrap.wrap(line, width=24) or [""])]

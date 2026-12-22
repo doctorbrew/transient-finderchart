@@ -176,6 +176,8 @@ def test_mac_bridge_loads_observed_fits_and_defaults_injection_off(tmp_path):
     assert result["survey"] == "Observed image"
     assert result["imageCachePath"]
     assert _settings({}, Target("SN", 210.0, 54.0), []).show_injected_source is False
+    assert _settings({}, Target("SN", 210.0, 54.0), []).show_chart_note is True
+    assert _settings({"showChartNote": False}, Target("SN", 210.0, 54.0), []).show_chart_note is False
     assert _settings({"showInjectedSource": True, "injectionNote": "Custom PSF note"}, Target("SN", 210.0, 54.0), []).injection_note == "Custom PSF note"
     position = _settings({"injectionNoteX": 0.75, "injectionNoteY": 0.85}, Target("SN", 210.0, 54.0), [])
     assert (position.injection_note_x, position.injection_note_y) == (0.75, 0.85)
